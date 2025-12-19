@@ -43,7 +43,10 @@ struct FeatureCard: View {
                 .font(.app(.Sub1))
                 .foregroundStyle(.primary1)
                 .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.6)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(height: 32)
             
             Spacer(minLength: 0)
         }

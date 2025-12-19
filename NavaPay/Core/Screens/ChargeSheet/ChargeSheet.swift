@@ -47,7 +47,7 @@ struct ChargeSheet: View {
                 }
                 .padding(.horizontal, 24)
                 .background(Color.secondary1)
-                . cornerRadius(24)
+                .cornerRadius(24)
                 .shadow(color: .primary1.opacity(0.1), radius: 10, x: 0, y: 4)
             }
             .frame(height: 64)
@@ -65,7 +65,13 @@ struct ChargeSheet: View {
                 Image(. backButton)
                     .frame(width: 24, height:  24)
                     .onTapGesture {
-                        dismiss()
+                        if viewModel.currentStep == .phoneNumber {
+                            dismiss()
+                        } else {
+                            withAnimation {
+                                viewModel.previousStep()
+                            }
+                        }
                     }
             }
             .padding(.bottom, 16)

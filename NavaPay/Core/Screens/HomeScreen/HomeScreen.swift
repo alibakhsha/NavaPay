@@ -51,23 +51,29 @@ struct HomeScreen: View {
         .fullScreenCover(isPresented: $viewModel.showChargeSheet) {
             ChargeSheet()
                 .ignoresSafeArea(.keyboard)
+                .environment(\.layoutDirection, .rightToLeft)
         }
         .fullScreenCover(isPresented: $viewModel.showInternetSheet) {
             InternetSheet()
                 .ignoresSafeArea(.keyboard)
+                .environment(\.layoutDirection, .rightToLeft)
         }
         .fullScreenCover(isPresented: $viewModel.showBillSheet) {
             BillSheet()
+                .environment(\.layoutDirection, .rightToLeft)
         }
         .fullScreenCover(isPresented: $viewModel.showCardToCardSheet) {
              CardToCardSheet()
                 .ignoresSafeArea(.keyboard)
+                .environment(\.layoutDirection, .rightToLeft)
         }
         .fullScreenCover(isPresented: $viewModel.showTrafficSheet) {
             // TrafficSheet()
+//            .environment(\.layoutDirection, .rightToLeft)
         }
         .fullScreenCover(isPresented: $viewModel.showCharitySheet) {
             // CharitySheet()
+//            .environment(\.layoutDirection, .rightToLeft)
         }
     }
 }
@@ -103,7 +109,17 @@ extension HomeScreen{
     }
     
     func featuresSection() -> some View {
-        HStack(spacing: 24) {
+        
+        LazyVGrid(
+            columns: [
+                GridItem(.fixed(68), spacing: 24),
+                GridItem(.fixed(68), spacing: 24),
+                GridItem(.fixed(68), spacing: 24),
+                GridItem(.fixed(68), spacing: 24),
+            ],
+            alignment: .leading,
+            spacing: 24
+        ) {
             FeatureCard(
                 icon: .cardSend,
                 title: "افزایش موجودی",

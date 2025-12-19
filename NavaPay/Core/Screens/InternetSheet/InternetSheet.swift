@@ -46,7 +46,13 @@ struct InternetSheet: View {
                 Image(.backButton)
                     .frame(width: 24, height:  24)
                     .onTapGesture {
-                        dismiss()
+                        if viewModel.currentStep == .phoneNumber {
+                            dismiss()
+                        } else {
+                            withAnimation {
+                                viewModel.previousStep()
+                            }
+                        }
                     }
             }
             .padding(.bottom, 16)

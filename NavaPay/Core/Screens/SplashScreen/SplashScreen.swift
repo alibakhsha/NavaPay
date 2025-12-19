@@ -1,39 +1,36 @@
-//
-//  SplashScreen.swift
-//  NavaPay
-//
-//  Created by ali bakhsha on 9/27/1404 AP.
-//
-
 import SwiftUI
 
 struct SplashScreen: View {
     @State private var isActive = false
+    @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding: Bool = false
     
-    // انیمیشن‌های جداگانه برای هر المان
     @State private var logoOpacity = 0.0
     @State private var logoScale = 0.5
     @State private var logoOffsetY:  CGFloat = -50
     
     @State private var titleOpacity = 0.0
-    @State private var titleOffsetY: CGFloat = 20
+    @State private var titleOffsetY:  CGFloat = 20
     
     @State private var subtitleOpacity = 0.0
     @State private var subtitleOffsetY: CGFloat = 20
     
     var body: some View {
         if isActive {
-            HomeScreen()
+            if hasSeenOnboarding {
+                MainScreen()
+            } else {
+                OnboardingScreen()
+            }
         } else {
-            ZStack{
+            ZStack {
                 Color.init(hex: "#0000FF")
                     .ignoresSafeArea()
-                VStack{
+                VStack {
                     Spacer()
                     
                     Image(.navaPayLogo)
                         .frame(width: UIScreen.screenWidth / 3.93, height: UIScreen.screenHeight / 7.6)
-                        .padding(.bottom, 16)
+                        .padding(. bottom, 16)
                         .scaleEffect(logoScale)
                         .opacity(logoOpacity)
                         .offset(y: logoOffsetY)
@@ -46,8 +43,8 @@ struct SplashScreen: View {
                         .offset(y: titleOffsetY)
                     
                     Text("تو بگی قشنگ تره!")
-                        .font(.app(.Headline4))
-                        .foregroundColor(.white)
+                        . font(.app(.Headline4))
+                        .foregroundColor(. white)
                         .opacity(subtitleOpacity)
                         .offset(y: subtitleOffsetY)
                     

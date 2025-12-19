@@ -135,7 +135,6 @@ struct PaymentStatusView: View {
                 label: "صفحه اصلی",
                 type: .primary,
                 onTap: {
-                    // بازگشت به صفحه اصلی
                     dismiss()
                 }
             )
@@ -144,6 +143,7 @@ struct PaymentStatusView: View {
         }
         .background(Color.bg)
         .ignoresSafeArea(edges: .top)
+        .environment(\.layoutDirection, .rightToLeft)
     }
 }
 

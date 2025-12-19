@@ -22,6 +22,7 @@ enum AppFont {
     case Sub1
     case Sub2
     case Sub3
+    case Sub4
     case Micro1
     case Micro2
 }
@@ -48,11 +49,13 @@ extension Font {
             return .custom("YekanBakh-Bold", size: 16)
             
         case .Sub1:
-            return .custom("YekanBakh-Regular", size: 16)
+            return .custom("YekanBakh-Regular", size: 18)
         case .Sub2:
-            return .custom("YekanBakh-Regular", size: 14)
+            return .custom("YekanBakh-Regular", size: 16)
         case .Sub3:
             return .custom("YekanBakh-Bold", size: 14)
+        case .Sub4:
+            return .custom("YekanBakh-Regular", size: 18)
             
         case .Micro1:
             return .custom("YekanBakh-Light", size: 12)
