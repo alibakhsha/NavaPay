@@ -10,26 +10,15 @@ import SwiftUI
 struct CardToCardSheet:  View {
     @Environment(\.dismiss) var dismiss
     @StateObject private var viewModel = CardToCardSheetViewModel()
+    @EnvironmentObject var voiceManager: VoiceRecognitionManager
     @FocusState private var isFocused: Bool
     
     var body: some View {
         VStack(spacing: 0) {
             
-            HStack {
-                HStack {
-                    LottieView(animationName: "VoiceVisualization", color: .white)
-                        .padding(. trailing, 8)
-                    Image(.mic)
-                        .frame(width: 32, height:  32)
-                        .foregroundStyle(.secondary1)
-                }
-                .padding(.horizontal, 24)
-                .background(Color.secondary1)
-                . cornerRadius(24)
-                .shadow(color: .primary1.opacity(0.1), radius: 10, x: 0, y: 4)
-            }
-            .frame(height: 64)
-            .padding(.bottom, 48)
+            VoiceButton(voiceManager: voiceManager)
+                .frame(height: 64)
+                .padding(.bottom, 24)
             
             // Header
             HStack {

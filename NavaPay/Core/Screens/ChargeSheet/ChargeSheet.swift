@@ -31,27 +31,16 @@ enum ChargeStep: Int, CaseIterable {
 struct ChargeSheet: View {
     @Environment(\.dismiss) var dismiss
     @StateObject private var viewModel = ChargeSheetViewModel()
+    @EnvironmentObject var voiceManager: VoiceRecognitionManager
     @FocusState private var isFocused: Bool
     
     var body: some View {
         VStack(spacing: 0) {
             
             
-            HStack {
-                HStack {
-                    LottieView(animationName: "VoiceVisualization", color: .white)
-                        .padding(. trailing, 8)
-                    Image(.mic)
-                        .frame(width: 32, height:  32)
-                        .foregroundStyle(.secondary1)
-                }
-                .padding(.horizontal, 24)
-                .background(Color.secondary1)
-                .cornerRadius(24)
-                .shadow(color: .primary1.opacity(0.1), radius: 10, x: 0, y: 4)
-            }
-            .frame(height: 64)
-            .padding(.bottom, 48)
+            VoiceButton(voiceManager: voiceManager)
+                .frame(height: 64)
+                .padding(.bottom, 24)
             
             HStack{
                 Image(.infoCircle)
@@ -244,16 +233,15 @@ struct InfoRow: View {
     var body: some View {
         HStack {
             Text(title)
-                .font(. app(.Sub2))
-                .foregroundStyle(. primary1.opacity(0.6))
+                .font(.app(.Sub2))
+                .foregroundStyle(.primary1)
             Spacer()
             Text(value)
-                .font(.app(.Sub1))
+                .font(.app(.Sub2))
                 .foregroundStyle(.primary1)
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 16)
-        .background(Color.primary1.opacity(0.05))
         .cornerRadius(8)
     }
 }

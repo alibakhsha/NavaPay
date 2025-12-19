@@ -11,28 +11,18 @@ import SwiftUI
 struct BillSheet:  View {
     @Environment(\.dismiss) var dismiss
     @StateObject private var viewModel = BillSheetViewModel()
+    @EnvironmentObject var voiceManager: VoiceRecognitionManager
     @FocusState private var isFocused: Bool
     
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                HStack {
-                    LottieView(animationName: "VoiceVisualization", color: .white)
-                        .padding(. trailing, 8)
-                    Image(.mic)
-                        .frame(width: 32, height:  32)
-                        .foregroundStyle(.secondary1)
-                }
-                .padding(.horizontal, 24)
-                .background(Color.secondary1)
-                .cornerRadius(24)
-                .shadow(color: .primary1.opacity(0.1), radius: 10, x: 0, y:   4)
-            }
-            . frame(height: 64)
-            .padding(.bottom, 48)
+            
+            VoiceButton(voiceManager: voiceManager)
+                .frame(height: 64)
+                .padding(.bottom, 24)
             
             HStack {
-                Image(. infoCircle)
+                Image(.infoCircle)
                     . frame(width: 32, height:  32)
                 Spacer()
                 Text(viewModel.sheetTitle)
@@ -206,8 +196,8 @@ extension BillSheet {
     
     @ViewBuilder
     func confirmationContent() -> some View {
-        VStack(spacing: 16) {
-            VStack(spacing: 12) {
+        VStack(spacing: 8) {
+            VStack(spacing: 8) {
                 InfoRow(
                     title: "نوع قبض",
                     value:  viewModel.selectedBillType?.rawValue ?? ""
@@ -234,8 +224,8 @@ extension BillSheet {
                 
                 HStack {
                     Text("مبلغ قابل پرداخت:")
-                        .font(.app(. Sub1))
-                        .foregroundStyle(.primary1.opacity(0.6))
+                        .font(.app(.Sub2))
+                        .foregroundStyle(.primary1)
                     Spacer()
                     Text(viewModel.billAmount.toCurrencyFormat())
                         . font(.app(. Headline5))
@@ -243,7 +233,7 @@ extension BillSheet {
                 }
             }
             .padding(16)
-            .background(Color.secondary1.opacity(0.1))
+            .background(Color(hex: "#F9FAFF"))
             .cornerRadius(12)
         }
     }
@@ -273,10 +263,10 @@ struct BillTypeCard: View {
             
             Text(billType.label)
                 .font(.app(. Sub1))
-                .foregroundStyle(isSelected ? . primary1 : .primary1.opacity(0.6))
+                .foregroundStyle(isSelected ? .primary1 : .primary1.opacity(0.6))
                 .multilineTextAlignment(.center)
-                .lineLimit(2) // ✅ محدود به 2 خط
-                .minimumScaleFactor(0.6) // ✅ کوچیک‌تر شدن فونت
+                .lineLimit(2)
+                .minimumScaleFactor(0.6)
                 .fixedSize(horizontal: false, vertical: true)
             
             Spacer(minLength: 0)

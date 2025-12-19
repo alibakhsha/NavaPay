@@ -32,11 +32,11 @@ enum BillType: String, CaseIterable {
     
     var icon: ImageResource {
         switch self {
-        case .mobile: return . mobile
-        case .gas: return . gaz
+        case .mobile: return .mobile
+        case .gas: return .gaz
         case .mokh: return .mokh
-        case . water: return .mingcuteCarLine
-        case .electricity: return . bargh
+        case . water: return .ab
+        case .electricity: return .bargh
         case .tamin: return .tamin
         }
     }

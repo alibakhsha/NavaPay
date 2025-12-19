@@ -7,24 +7,30 @@
 
 import SwiftUI
 
+import SwiftUI
+
 struct MainScreen:  View {
     @StateObject private var coordinator = Coordinator()
-    @State private var selectedTab: TabBarItem = .home
+    @StateObject private var voiceManager = VoiceRecognitionManager()
+    @State private var selectedTab:  TabBarItem = .home
     
     var body: some View {
         NavigationStack(path: $coordinator.path) {
             ZStack(alignment: .bottom) {
-                TabView(selection: $selectedTab) {
-                    HomeScreen()
-                        .tag(TabBarItem.home)
-                    
-                    NavaAiScreen()
-                        .tag(TabBarItem.navaAi)
-                    
-                    SettingScreen()
-                        . tag(TabBarItem.setting)
+                Group {
+                    switch selectedTab {
+                    case . home:
+                        HomeScreen()
+                            .transition(.opacity)
+                    case .navaAi:
+                        NavaAiScreen()
+                            .transition(. opacity)
+                    case .setting:
+                        SettingScreen()
+                            .transition(.opacity)
+                    }
                 }
-                .tabViewStyle(. page(indexDisplayMode: .never))
+                .animation(.easeInOut(duration: 0.2), value: selectedTab)
                 
                 VStack {
                     Spacer()
@@ -33,12 +39,18 @@ struct MainScreen:  View {
                         .padding(.horizontal, 24)
                 }
             }
-            .ignoresSafeArea(. keyboard)
+            .ignoresSafeArea(.keyboard)
         }
-        . environmentObject(coordinator)
+        .environmentObject(coordinator)
+        .environmentObject(voiceManager)
+        .onAppear {
+            voiceManager.startListeningForHey()
+        }
+        .onDisappear {
+            voiceManager.stopListening()
+        }
     }
 }
-
 #Preview {
     MainScreen()
 }

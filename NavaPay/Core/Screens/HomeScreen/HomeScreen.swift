@@ -9,6 +9,7 @@ import SwiftUI
 
 struct HomeScreen: View {
     @StateObject private var viewModel = HomeViewModel()
+    @EnvironmentObject var voiceManager: VoiceRecognitionManager
     
     var body: some View {
         ZStack{
@@ -16,6 +17,10 @@ struct HomeScreen: View {
                 .ignoresSafeArea()
             
             VStack{
+                
+                VoiceButton(voiceManager: voiceManager)
+                    .frame(height: 64)
+                    .padding(.bottom, 24)
                 
                 //MARK: wallet Section
                 walletCardSection()
@@ -34,20 +39,12 @@ struct HomeScreen: View {
                 servicesSection()
                 Spacer()
                 
-                Circle()
-                    .fill(.secondary1)
-                    .frame(width: UIScreen.screenWidth / 6.14,height: UIScreen.screenHeight / 13.31)
-                    .overlay {
-                        Image(.mic)
-                    }
-                
-//                Spacer()
-
             }
-            .padding(.vertical, 16)
+            .padding(.top, 64)
             .padding(.horizontal, 24)
         }
         .ignoresSafeArea(.keyboard)
+        .ignoresSafeArea()
         .fullScreenCover(isPresented: $viewModel.showChargeSheet) {
             ChargeSheet()
                 .ignoresSafeArea(.keyboard)
@@ -66,14 +63,6 @@ struct HomeScreen: View {
              CardToCardSheet()
                 .ignoresSafeArea(.keyboard)
                 .environment(\.layoutDirection, .rightToLeft)
-        }
-        .fullScreenCover(isPresented: $viewModel.showTrafficSheet) {
-            // TrafficSheet()
-//            .environment(\.layoutDirection, .rightToLeft)
-        }
-        .fullScreenCover(isPresented: $viewModel.showCharitySheet) {
-            // CharitySheet()
-//            .environment(\.layoutDirection, .rightToLeft)
         }
     }
 }
@@ -182,22 +171,6 @@ extension HomeScreen{
                 }
             )
             
-            FeatureCard(
-                icon: .mingcuteCarLine,
-                title: "خلافی خودرو",
-                onTap: {
-                    viewModel.openTrafficSheet()
-                }
-                
-            )
-            
-            FeatureCard(
-                icon: .lovely,
-                title: "نیکوکاری",
-                onTap: {
-                    viewModel.openCharitySheet()
-                }
-            )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
