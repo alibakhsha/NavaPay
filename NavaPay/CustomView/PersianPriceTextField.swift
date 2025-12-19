@@ -8,7 +8,7 @@
 
 import SwiftUI
 
-struct PersianPriceTextField: View {
+struct PersianPriceTextField:  View {
     @Binding var amount:  Int?
     @State private var text: String = ""
     @State private var displayText: String = ""
@@ -31,20 +31,36 @@ struct PersianPriceTextField: View {
             ZStack {
                 TextField("", text: $text)
                     .keyboardType(. numberPad)
-                    . focused($isFocused)
+                    .focused($isFocused)
                     .font(.app(.Sub1))
                     .foregroundStyle(.clear)
-                    . tint(.clear)
-                    .multilineTextAlignment(.center)
+                    .tint(.clear)
+                    . multilineTextAlignment(.center)
                     .onChange(of: text) { oldValue, newValue in
                         let filtered = filterDigits(newValue)
                         text = filtered
                         amount = Int(filtered)
                         displayText = formatToPersianCurrency(filtered)
                     }
+                    // ✅ گوش دادن به تغییرات amount از بیرون (Voice Input)
+                    .onChange(of: amount) { oldValue, newValue in
+                        if let newAmount = newValue {
+                            // ✅ فقط اگر مقدار جدید با text فعلی متفاوت باشد، آپدیت کن
+                            let newText = "\(newAmount)"
+                            if text != newText {
+                                print("📝 Amount changed from outside: \(newAmount)")
+                                text = newText
+                                displayText = formatToPersianCurrency(newText)
+                            }
+                        } else {
+                            // ✅ اگر amount به nil تبدیل شد
+                            text = ""
+                            displayText = ""
+                        }
+                    }
                     .padding()
                 
-                HStack(spacing:  0) {
+                HStack(spacing: 0) {
                     Text(displayText.isEmpty ? placeholder :  displayText)
                         .foregroundColor(displayText.isEmpty ?  .gray : Color(hex: "#000000"))
                         .font(.app(.Sub1))
@@ -69,9 +85,9 @@ struct PersianPriceTextField: View {
                 let tomanAmount = amount / 10
                 Text(convertNumberToWords(tomanAmount) + " تومان")
                     .font(.app(.Sub2))
-                    . foregroundColor(.secondary1)
-                    .transition(.opacity)
-                    .animation(.easeInOut, value: amount)
+                    .foregroundColor(.secondary1)
+                    . transition(.opacity)
+                    . animation(.easeInOut, value: amount)
             }
         }
         .onAppear {
@@ -90,7 +106,7 @@ struct PersianPriceTextField: View {
         guard !input.isEmpty, let number = Int(input) else { return "" }
         
         let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
+        formatter.numberStyle = . decimal
         formatter.groupingSeparator = ","
         
         guard let formatted = formatter.string(from: NSNumber(value: number)) else { return "" }
@@ -100,8 +116,8 @@ struct PersianPriceTextField: View {
     
     func convertToPersianDigits(_ input: String) -> String {
         let englishToPersian = [
-            "0": "۰", "1": "۱", "2":  "۲", "3": "۳", "4": "۴",
-            "5": "۵", "6": "۶", "7": "۷", "8": "۸", "9": "۹"
+            "0": "۰", "1": "۱", "2": "۲", "3": "۳", "4":  "۴",
+            "5": "۵", "6":  "۶", "7": "۷", "8": "۸", "9": "۹"
         ]
         
         var result = input
@@ -123,7 +139,7 @@ struct PersianPriceTextField: View {
         var result = ""
         var num = number
         
-        if num >= 1_000_000_000 { 
+        if num >= 1_000_000_000 {
             let billions = num / 1_000_000_000
             result += convertNumberToWords(billions) + " میلیارد"
             num %= 1_000_000_000
@@ -173,7 +189,7 @@ struct PersianPriceTextField: View {
         @FocusState private var isFocused: Bool
         
         var body: some View {
-            VStack(spacing: 24) {
+            VStack(spacing:  24) {
                 PersianPriceTextField(
                     amount: $amount,
                     isFocused: $isFocused
@@ -183,11 +199,19 @@ struct PersianPriceTextField: View {
                     Text("ریال:  \(amount)")
                         . font(.caption)
                     Text("تومان: \(amount / 10)")
-                        .font(.caption)
+                        . font(.caption)
                 }
                 
-                Button("پاک کردن") {
-                    amount = nil
+                HStack(spacing: 16) {
+                    Button("پاک کردن") {
+                        amount = nil
+                    }
+                    
+                    // ✅ تست Voice Input
+                    Button("شبیه‌سازی Voice (25000)") {
+                        amount = 25000
+                    }
+                    . buttonStyle(.borderedProminent)
                 }
             }
             .padding()

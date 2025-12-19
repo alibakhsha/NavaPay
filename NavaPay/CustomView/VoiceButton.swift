@@ -37,13 +37,6 @@ struct VoiceButton: View {
                 }
                 .onTapGesture { handleTap() }
             
-//            // ✨ Progress Bar
-//            if voiceManager.isUploading {
-//                ProgressView()
-//                    .progressViewStyle(LinearProgressViewStyle(tint: . secondary1))
-//                    .scaleEffect(x: 1, y: 0.5, anchor: .center)
-//                    .transition(.opacity.combined(with: .scale))
-//            }
         }
     }
 }

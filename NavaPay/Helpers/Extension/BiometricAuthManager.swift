@@ -5,7 +5,6 @@
 //  Created by ali bakhsha on 9/28/1404 AP.
 //
 
-
 import Foundation
 import LocalAuthentication
 import SwiftUI
@@ -71,7 +70,7 @@ class BiometricAuthManager: ObservableObject {
         switch context.biometryType {
         case .faceID:
             biometricType = .faceID
-        case .touchID:
+        case . touchID:
             biometricType = .touchID
         case .none:
             biometricType = .none
@@ -80,6 +79,7 @@ class BiometricAuthManager: ObservableObject {
         }
     }
     
+    // ✅ متد برای ورود به اپ (Login)
     func authenticateWithBiometrics(completion: @escaping (Result<Void, AuthenticationError>) -> Void) {
         let context = LAContext()
         var error: NSError?
@@ -96,7 +96,9 @@ class BiometricAuthManager: ObservableObject {
             return
         }
         
-        let reason = biometricType == .faceID ? "برای ورود به نواپی از Face ID استفاده کنید" : "برای ورود به نواپی از Touch ID استفاده کنید"
+        let reason = biometricType == . faceID ?
+            "برای ورود به نواپی از Face ID استفاده کنید" :
+            "برای ورود به نواپی از Touch ID استفاده کنید"
         
         context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { success, error in
             DispatchQueue.main.async {
@@ -107,6 +109,49 @@ class BiometricAuthManager: ObservableObject {
                     if let error = error as? NSError {
                         completion(.failure(self.handleLAError(error)))
                     } else {
+                        completion(. failure(.failed))
+                    }
+                }
+            }
+        }
+    }
+    
+    // ✅ متد جدید برای تایید پرداخت (Payment)
+    func authenticateForPayment(
+        amount: String,
+        completion: @escaping (Result<Void, AuthenticationError>) -> Void
+    ) {
+        // ✅ ساخت context جدید برای هر پرداخت
+        let paymentContext = LAContext()
+        var error: NSError?
+        
+        // بررسی دسترسی به بیومتریک
+        guard paymentContext.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
+            DispatchQueue.main.async {
+                if let error = error {
+                    completion(.failure(self.handleLAError(error)))
+                } else {
+                    completion(.failure(.biometricNotAvailable))
+                }
+            }
+            return
+        }
+        
+        // ✅ پیام مخصوص پرداخت
+        let reason = "برای تایید پرداخت \(amount)"
+        
+        print("🔐 Requesting Face ID for payment:  \(amount)")
+        
+        paymentContext.evaluatePolicy(. deviceOwnerAuthenticationWithBiometrics, localizedReason:  reason) { success, error in
+            DispatchQueue.main.async {
+                if success {
+                    print("✅ Face ID authentication successful for payment")
+                    completion(.success(()))
+                } else {
+                    if let error = error as? NSError {
+                        print("❌ Face ID failed: \(error.localizedDescription)")
+                        completion(.failure(self.handleLAError(error)))
+                    } else {
                         completion(.failure(.failed))
                     }
                 }
@@ -114,7 +159,7 @@ class BiometricAuthManager: ObservableObject {
         }
     }
     
-    private func handleLAError(_ error: NSError) -> AuthenticationError {
+    private func handleLAError(_ error:  NSError) -> AuthenticationError {
         switch error.code {
         case LAError.biometryNotAvailable.rawValue:
             return . biometricNotAvailable
@@ -125,7 +170,7 @@ class BiometricAuthManager: ObservableObject {
         case LAError.userCancel.rawValue:
             return .cancelled
         case LAError.userFallback.rawValue:
-            return .fallback
+            return . fallback
         case LAError.authenticationFailed.rawValue:
             return .failed
         default:
@@ -133,7 +178,7 @@ class BiometricAuthManager: ObservableObject {
         }
     }
     
-    func authenticateWithPIN(_ pin: String, completion: @escaping (Result<Void, AuthenticationError>) -> Void) {
+    func authenticateWithPIN(_ pin:  String, completion: @escaping (Result<Void, AuthenticationError>) -> Void) {
         // دریافت PIN ذخیره شده
         guard let savedPIN = UserDefaults.standard.string(forKey: "userPIN") else {
             completion(.failure(.invalidCredentials))

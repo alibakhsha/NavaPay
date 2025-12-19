@@ -29,7 +29,6 @@ struct AuthenticationScreen: View {
                 VStack(spacing: 0) {
                     Spacer()
                     
-                    // Logo
                     Image(.navaPayLogo)
                         . frame(width: 120, height: 120)
                         . padding(.bottom, 24)
@@ -51,17 +50,14 @@ struct AuthenticationScreen: View {
                     Spacer()
                     
                     if !showPINEntry {
-                        // دکمه Face ID / Touch ID
                         if authManager.biometricType != .none {
                             biometricButton
                                 .padding(.bottom, 16)
                         }
                         
-                        // دکمه ورود با PIN
                         pinButton
                             .padding(.bottom, 48)
                     } else {
-                        // ورودی PIN
                         pinEntryView
                             .padding(.bottom, 48)
                     }
@@ -80,7 +76,6 @@ struct AuthenticationScreen: View {
                     isAnimating = true
                 }
                 
-                // اگر Face ID دارد، خودکار شروع کن
                 if authManager.biometricType == .faceID {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                         authenticateWithBiometric()
@@ -141,7 +136,6 @@ struct AuthenticationScreen: View {
                 .font(.app(.Headline6))
                 .foregroundStyle(.primary1)
             
-            // نمایش نقاط PIN
             HStack(spacing:  16) {
                 ForEach(0..<4, id: \.self) { index in
                     Circle()
@@ -151,14 +145,12 @@ struct AuthenticationScreen: View {
             }
             .padding(.bottom, 16)
             
-            // TextField مخفی برای کیبورد
             TextField("", text: $enteredPIN)
                 .keyboardType(.numberPad)
                 .focused($isPINFocused)
                 .opacity(0)
                 .frame(height: 1)
                 .onChange(of: enteredPIN) { oldValue, newValue in
-                    // فقط اعداد و حداکثر 4 رقم
                     let filtered = newValue.filter { $0.isNumber }
                     if filtered.count > 4 {
                         enteredPIN = String(filtered.prefix(4))
@@ -166,7 +158,6 @@ struct AuthenticationScreen: View {
                         enteredPIN = filtered
                     }
                     
-                    // اگر 4 رقم شد، احراز هویت کن
                     if enteredPIN.count == 4 {
                         isPINFocused = false
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
@@ -189,7 +180,6 @@ struct AuthenticationScreen: View {
             .padding(. top, 16)
         }
         .onAppear {
-            // فوکوس خودکار روی TextField
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                 isPINFocused = true
             }
@@ -229,7 +219,6 @@ struct AuthenticationScreen: View {
                 errorMessage = error.errorDescription ?? "پین اشتباه است"
                 showError = true
                 
-                // فوکوس دوباره برای تلاش مجدد
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                     isPINFocused = true
                 }

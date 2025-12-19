@@ -17,5 +17,8 @@ struct Constants{
     struct Urls {
         //voice
         static let voice = "\(baseURL)/api/voice/navigation/command"
+        static let voiceFieldInput = "\(baseURL)/api/voice/field/input"
+        static let chatMessage = "\(baseURL)/api/chat/message"
+        static let chatVoice = "\(baseURL)/api/chat/voice"
     }
 }

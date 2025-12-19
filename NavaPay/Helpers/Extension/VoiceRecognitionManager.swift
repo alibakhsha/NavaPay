@@ -12,6 +12,8 @@ class VoiceRecognitionManager:  NSObject, ObservableObject {
     @Published var isPlaying = false
     @Published var errorMessage:  String?
     @Published var lastRecordedAudioURL: URL?
+    @Published var currentContext: VoiceContext = .navigation
+    @Published var isWaitingForFieldInput = false
     
     // MARK: - Private Properties
     private let speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
@@ -22,15 +24,24 @@ class VoiceRecognitionManager:  NSObject, ObservableObject {
     private var audioRecorder: AVAudioRecorder?
     private var audioPlayer: AVAudioPlayer?
     private var recordingTimer: Timer?
-    private var audioFileURL:  URL?
+    private var audioFileURL: URL?
     private var isManualRecording = false
     
     private let voiceRepository:  VoiceRepositoryProtocol
     private var cancellables = Set<AnyCancellable>()
     
     // MARK: - Constants
-    private let recordingDuration: TimeInterval = 5.0
     private let hotword = "hey"
+    
+    // ✅ Dynamic recording duration بر اساس context
+    private var dynamicRecordingDuration: TimeInterval {
+        switch currentContext {
+        case .navigation:
+            return 5.0
+        case .fieldInput(let fieldType):
+            return fieldType.recordingDuration
+        }
+    }
     
     // MARK: - Initialization
     init(voiceRepository: VoiceRepositoryProtocol = VoiceRepository()) {
@@ -86,6 +97,44 @@ extension VoiceRecognitionManager {
     }
 }
 
+// MARK: - Context Management
+extension VoiceRecognitionManager {
+    
+    func setContext(_ context: VoiceContext) {
+        self.currentContext = context
+        print("🎯 Voice context changed to: \(context)")
+    }
+    
+    func startFieldInput(for fieldType: FieldType) {
+        // ✅ اول باید hotword detection را متوقف کنیم
+        if isListening {
+            print("🛑 Stopping hotword detection for field input")
+            stopListening()
+        }
+        
+        setContext(.fieldInput(fieldType))
+        isWaitingForFieldInput = true
+        print("🎤 Ready for field input:  \(fieldType.placeholder)")
+        print("⏱️ Recording duration: \(fieldType.recordingDuration) seconds")
+        
+        // ✅ شروع خودکار ضبط بعد از 1 ثانیه
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+            self?.startManualRecording()
+        }
+    }
+    
+    func resetContext() {
+        setContext(.navigation)
+        isWaitingForFieldInput = false
+        print("🔄 Context reset to navigation")
+        
+        // ✅ بعد از reset، دوباره hotword detection را شروع کنیم
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.startListeningForHey()
+        }
+    }
+}
+
 // MARK: - Hotword Detection
 extension VoiceRecognitionManager {
     
@@ -124,7 +173,7 @@ extension VoiceRecognitionManager {
         
         recognitionRequest = SFSpeechAudioBufferRecognitionRequest()
         guard let recognitionRequest = recognitionRequest else {
-            throw NSError(domain:  "VoiceRecognition", code: -1, userInfo:  [
+            throw NSError(domain:  "VoiceRecognition", code: -1, userInfo: [
                 NSLocalizedDescriptionKey: "Failed to create recognition request"
             ])
         }
@@ -132,7 +181,7 @@ extension VoiceRecognitionManager {
         recognitionRequest.shouldReportPartialResults = true
         
         recognitionTask = speechRecognizer?.recognitionTask(with: recognitionRequest) { [weak self] result, error in
-            self?.handleRecognitionResult(result, error: error)
+            self?.handleRecognitionResult(result, error:  error)
         }
         
         try setupAudioEngine(with: recognitionRequest)
@@ -143,7 +192,7 @@ extension VoiceRecognitionManager {
         let recordingFormat = inputNode.outputFormat(forBus: 0)
         
         guard recordingFormat.sampleRate > 0, recordingFormat.channelCount > 0 else {
-            throw NSError(domain:  "VoiceRecognition", code: -2, userInfo:  [
+            throw NSError(domain:  "VoiceRecognition", code: -2, userInfo: [
                 NSLocalizedDescriptionKey: "Invalid audio format"
             ])
         }
@@ -164,7 +213,7 @@ extension VoiceRecognitionManager {
             print("📝 Transcription: \(transcription)")
             
             if transcription.contains(hotword) {
-                print("🎤 '\(hotword)' detected!  Starting audio recording...")
+                print("🎤 '\(hotword)' detected! Starting audio recording...")
                 stopListening()
                 
                 DispatchQueue.main.async { [weak self] in
@@ -193,7 +242,7 @@ extension VoiceRecognitionManager {
     }
 }
 
-// MARK:  - Audio Recording
+// MARK: - Audio Recording
 extension VoiceRecognitionManager {
     
     func startManualRecording() {
@@ -257,22 +306,23 @@ extension VoiceRecognitionManager {
     private func startRecorder(at url: URL) throws {
         let settings:  [String: Any] = [
             AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
-            AVSampleRateKey: 44100.0,
+            AVSampleRateKey:  44100.0,
             AVNumberOfChannelsKey: 1,
             AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue
         ]
         
-        audioRecorder = try AVAudioRecorder(url: url, settings: settings)
+        audioRecorder = try AVAudioRecorder(url: url, settings:  settings)
         audioRecorder?.record()
         
         isRecording = true
-        print("🎙️ Recording started for \(recordingDuration) seconds...")
     }
     
     private func scheduleRecordingTimer() {
-        recordingTimer = Timer.scheduledTimer(withTimeInterval: recordingDuration, repeats: false) { [weak self] _ in
+        let duration = dynamicRecordingDuration
+        recordingTimer = Timer.scheduledTimer(withTimeInterval:  duration, repeats: false) { [weak self] _ in
             self?.finishAudioRecording()
         }
+        print("🎙️ Recording started for \(duration) seconds...")
     }
     
     private func finishAudioRecording() {
@@ -294,6 +344,12 @@ extension VoiceRecognitionManager {
     }
     
     private func restartListeningAfterRecording() {
+        // ✅ اگر در حالت field input هستیم، context را reset نکن
+        guard currentContext == .navigation else {
+            print("ℹ️ Skipping restart listening (in field input mode)")
+            return
+        }
+        
         let delay:  TimeInterval = isManualRecording ? 2.0 : 1.0
         
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
@@ -316,7 +372,7 @@ extension VoiceRecognitionManager:  AVAudioPlayerDelegate {
             try setupPlaybackSession()
             try startPlayback(from: url)
         } catch {
-            handleError("خطا در پخش صدا", error: error)
+            handleError("خطا در پخش صدا", error:  error)
         }
     }
     
@@ -346,7 +402,7 @@ extension VoiceRecognitionManager:  AVAudioPlayerDelegate {
         audioPlayer?.play()
         
         isPlaying = true
-        print("▶️ Playing recording from:  \(url.lastPathComponent)")
+        print("▶️ Playing recording from: \(url.lastPathComponent)")
     }
     
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
@@ -370,15 +426,44 @@ extension VoiceRecognitionManager {
     private func uploadAudioToServer(audioURL: URL) {
         print("📤 Uploading audio to server...")
         print("📁 Audio file: \(audioURL.lastPathComponent)")
+        print("🎯 Context: \(currentContext)")
         
         isUploading = true
         
+        switch currentContext {
+        case .navigation:
+            transcribeForNavigation(audioURL: audioURL)
+            
+        case .fieldInput(let fieldType):
+            transcribeForField(audioURL: audioURL, fieldType:  fieldType)
+        }
+    }
+    
+    private func transcribeForNavigation(audioURL: URL) {
         voiceRepository.transcribeAudio(audioURL: audioURL)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] completion in
                 self?.handleUploadCompletion(completion)
             } receiveValue: { [weak self] command in
                 self?.handleVoiceCommand(command)
+            }
+            .store(in: &cancellables)
+    }
+    
+    private func transcribeForField(audioURL: URL, fieldType: FieldType) {
+        print("📤 Transcribing for field: \(fieldType.rawValue)")
+        voiceRepository.transcribeFieldInput(audioURL: audioURL)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] completion in
+                self?.handleUploadCompletion(completion)
+                
+                // ✅ اگر خطا رخ داد، به Home برگرد
+                if case .failure(let error) = completion {
+                    print("❌ Field input failed, closing sheets")
+                    self?.handleFieldInputError(error, fieldType: fieldType)
+                }
+            } receiveValue: { [weak self] response in
+                self?.handleFieldInput(response, fieldType: fieldType)
             }
             .store(in: &cancellables)
     }
@@ -393,6 +478,59 @@ extension VoiceRecognitionManager {
             handleError("خطا در آپلود", error: error)
         }
     }
+    
+    private func handleFieldInput(_ response: VoiceFieldResponse, fieldType: FieldType) {
+        print("✅ Field input received: \(response.fieldValue)")
+        
+        // ✅ بررسی اینکه مقدار خالی نباشد
+        guard !response.fieldValue.isEmpty else {
+            print("⚠️ Empty field value received")
+            handleFieldInputError(
+                NSError(domain: "VoiceInput", code: -1, userInfo: [NSLocalizedDescriptionKey: "مقدار خالی دریافت شد"]),
+                fieldType: fieldType
+            )
+            return
+        }
+        
+        // ✅ ارسال Notification با داده
+        let userInfo:  [String: Any] = [
+            "fieldType": fieldType.rawValue,
+            "value": response.fieldValue
+        ]
+        
+        NotificationCenter.default.post(
+            name: .voiceFieldInput,
+            object: nil,
+            userInfo: userInfo
+        )
+        
+        // ✅ Reset context بعد از دریافت موفق
+        resetContext()
+    }
+    
+    // ✅ مدیریت خطای Field Input
+    private func handleFieldInputError(_ error: Error, fieldType: FieldType) {
+        print("❌ Field input error for \(fieldType.rawValue): \(error.localizedDescription)")
+        
+        // ✅ ارسال Notification برای بستن Sheets
+        NotificationCenter.default.post(
+            name: .voiceFieldInputError,
+            object: nil,
+            userInfo: [
+                "fieldType": fieldType.rawValue,
+                "error": error.localizedDescription
+            ]
+        )
+        
+        // ✅ بستن همه Sheets
+        NotificationCenter.default.post(name: .closeAllSheets, object: nil, userInfo: nil)
+        
+        // ✅ Reset context
+        resetContext()
+        
+        // ✅ نمایش پیام خطا
+        errorMessage = "خطا در دریافت اطلاعات: \(error.localizedDescription)"
+    }
 }
 
 // MARK: - Command Handling
@@ -404,8 +542,8 @@ extension VoiceRecognitionManager {
         let userInfo = ["command": command]
         
         switch command {
-        case .charge:
-            print("📢 Posting notification:  . openChargeSheet")
+        case . charge:
+            print("📢 Posting notification: . openChargeSheet")
             postNotification(.openChargeSheet, userInfo: userInfo)
             
         case .billWater, .billGas, .billElectricity, .billTelecom, .billSocialSecurity:
@@ -422,7 +560,7 @@ extension VoiceRecognitionManager {
         
         case .exit:
             print("📢 Posting notification: .closeAllSheets")
-            postNotification(. closeAllSheets, userInfo:  userInfo)
+            postNotification(.closeAllSheets, userInfo: userInfo)
             
         case .withdrawal, .statement, .help, .paymentScreen:
             handleUnimplementedCommand(command)
@@ -455,11 +593,39 @@ extension VoiceRecognitionManager {
     }
 }
 
-// MARK:  - Notification Names
+// MARK: - Public Control Methods
+extension VoiceRecognitionManager {
+    
+    /// متوقف کردن موقت hotword detection (برای پخش صدا)
+    func pauseHotwordDetection() {
+        guard isListening else { return }
+        
+        stopAudioEngine()
+        cancelRecognition()
+        isListening = false
+        
+        print("⏸️ Hotword detection paused")
+    }
+    
+    /// شروع مجدد hotword detection
+    func resumeHotwordDetection() {
+        guard !isListening else { return }
+        
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.startListeningForHey()
+        }
+        
+        print("▶️ Hotword detection will resume in 0.5s")
+    }
+}
+
+// MARK: - Notification Names
 extension Notification.Name {
     static let openChargeSheet = Notification.Name("openChargeSheet")
     static let openBillSheet = Notification.Name("openBillSheet")
     static let openCardToCardSheet = Notification.Name("openCardToCardSheet")
     static let openInternetSheet = Notification.Name("openInternetSheet")
     static let closeAllSheets = Notification.Name("closeAllSheets")
+    static let voiceFieldInput = Notification.Name("voiceFieldInput")
+    static let voiceFieldInputError = Notification.Name("voiceFieldInputError") 
 }

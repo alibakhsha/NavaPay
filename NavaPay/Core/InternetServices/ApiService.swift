@@ -56,12 +56,17 @@ class ApiService: ApiServiceProtocol {
 
         var request = URLRequest(url: url)
         request.httpMethod = method.rawValue
-        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
-
+        
+        // ابتدا headerهای سفارشی را اضافه کنید
         if let headers = headers {
             for (key, value) in headers {
                 request.addValue(value, forHTTPHeaderField: key)
             }
+        }
+        
+        // اگر Content-Type تنظیم نشده، پیش‌فرض را قرار دهید
+        if request.value(forHTTPHeaderField: "Content-Type") == nil {
+            request.addValue("application/json", forHTTPHeaderField: "Content-Type")
         }
 
         if let body = body {
@@ -73,23 +78,35 @@ class ApiService: ApiServiceProtocol {
             }
         }
 
+        // لاگ برای دیباگ
+        print("🌐 API Request:")
+        print("URL: \(url)")
+        print("Method: \(method.rawValue)")
+        print("Headers: \(request.allHTTPHeaderFields ?? [:])")
+        if let body = body, let bodyData = try? JSONSerialization.data(withJSONObject: body, options: .prettyPrinted),
+           let bodyString = String(data: bodyData, encoding: .utf8) {
+            print("Body: \(bodyString)")
+        }
+
         return URLSession.shared.dataTaskPublisher(for: request)
             .tryMap { output in
+                print("📥 API Response:")
+                print("Status Code: \((output.response as? HTTPURLResponse)?.statusCode ?? -1)")
+                if let responseString = String(data: output.data, encoding: .utf8) {
+                    print("Response: \(responseString)")
+                }
+                
                 guard let httpResponse = output.response as? HTTPURLResponse else {
                     throw APIError.networkError(underlyingError: URLError(.badServerResponse))
                 }
+                
                 guard (200...299).contains(httpResponse.statusCode) else {
                     throw APIError.httpError(statusCode: httpResponse.statusCode, data: output.data)
-                    
                 }
+                
                 return output.data
             }
             .flatMap { data -> AnyPublisher<T, Error> in
-                
-//                guard (200...299).contains(data.statusCode) else {
-//                    throw APIError.httpError(statusCode: data.statusCode, data: data.data)
-//                }
-                
                 if T.self == NoResponse.self {
                     return Just(NoResponse() as! T)
                         .setFailureType(to: Error.self)
@@ -97,8 +114,12 @@ class ApiService: ApiServiceProtocol {
                 } else {
                     return Just(data)
                         .decode(type: T.self, decoder: JSONDecoder())
-                        .mapError { APIError.decodingError(underlyingError: $0 as! DecodingError, data: data) }
-                    
+                        .mapError { error in
+                            if let decodingError = error as? DecodingError {
+                                return APIError.decodingError(underlyingError: decodingError, data: data)
+                            }
+                            return error
+                        }
                         .eraseToAnyPublisher()
                 }
             }

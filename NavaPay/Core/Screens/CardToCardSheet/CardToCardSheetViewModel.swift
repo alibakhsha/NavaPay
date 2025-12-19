@@ -27,6 +27,7 @@ class CardToCardSheetViewModel: ObservableObject {
     @Published var currentStep: CardToCardStep = .cardNumber
     @Published var showPaymentStatus = false
     @Published var paymentStatus: PaymentStatus = .success
+    private let biometricAuth = BiometricAuthManager()
     
     var isCardNumberValid: Bool {
         return cardNumber.count == 16
@@ -56,14 +57,26 @@ class CardToCardSheetViewModel: ObservableObject {
     func submitTransfer() {
         guard let amount = selectedAmount else { return }
         
-        let isSuccess = Bool.random()
-        
-        paymentStatus = isSuccess ? .success :  .failed
-        showPaymentStatus = true
-        
+        biometricAuth.authenticateForPayment(amount: amount.toCurrencyFormat()) { [weak self] result in
+            switch result {
+            case .success:
+                self?.processTransfer()
+            case .failure:
+                self?.paymentStatus = .failed
+                self?.showPaymentStatus = true
+            }
+        }
+    }
+    
+    private func processTransfer() {
         print("کارت به کارت ثبت شد:")
         print("شماره کارت: \(cardNumber)")
-        print("مبلغ: \(amount) ریال")
+        print("مبلغ: \(selectedAmount ?? 0) ریال")
+        
+        let isSuccess = Bool.random()
+        
+        paymentStatus = isSuccess ? .success : .failed
+        showPaymentStatus = true
     }
     
     func getTransactionDetails() -> [TransactionDetail] {

@@ -7,33 +7,36 @@
 
 
 import SwiftUI
+import Combine
 
 struct BillSheet: View {
     @Environment(\.dismiss) var dismiss
     @StateObject private var viewModel:  BillSheetViewModel
-    @EnvironmentObject var voiceManager:  VoiceRecognitionManager
+    @EnvironmentObject var voiceManager: VoiceRecognitionManager
     @FocusState private var isFocused: Bool
     
-    // ✅ اضافه کردن initializer
-    init(selectedCommand:  VoiceCommand?  = nil) {
-        // ✅ ساخت ViewModel با command
+    @State private var cancellables = Set<AnyCancellable>()
+    @State private var showErrorAlert = false
+    @State private var errorAlertMessage = ""
+    
+    init(selectedCommand: VoiceCommand?  = nil) {
         _viewModel = StateObject(wrappedValue: BillSheetViewModel(initialCommand: selectedCommand))
     }
     
-    var body:  some View {
+    var body: some View {
         VStack(spacing: 0) {
-            VoiceButton(voiceManager: voiceManager)
+            VoiceButton(voiceManager:  voiceManager)
                 .frame(height: 64)
                 .padding(.bottom, 24)
             
             HStack {
-                Image(. infoCircle)
+                Image(.infoCircle)
                     .frame(width: 32, height: 32)
                 Spacer()
                 Text(viewModel.sheetTitle)
-                    .font(. app(. Headline6))
-                    . foregroundStyle(.primary1)
-                    .padding(.bottom, 8)
+                    .font(.app(.Headline6))
+                    .foregroundStyle(.primary1)
+                    .padding(. bottom, 8)
                 Spacer()
                 Image(.backButton)
                     .frame(width: 24, height: 24)
@@ -43,15 +46,15 @@ struct BillSheet: View {
                         } else {
                             withAnimation {
                                 viewModel.previousStep()
+                                activateVoiceForCurrentStep()
                             }
                         }
                     }
             }
             .padding(.bottom, 16)
             
-            // Content based on current step
             switch viewModel.currentStep {
-            case . billType:
+            case .billType:
                 billTypeStepContent()
             case .phoneNumberOrBillId:
                 phoneNumberOrBillIdContent()
@@ -64,8 +67,8 @@ struct BillSheet: View {
             if viewModel.currentStep != .billType {
                 HStack(spacing: 12) {
                     ButtonWidget(
-                        label: viewModel.buttonLabel,
-                        type: viewModel.canProceed ? .primary : .danger,
+                        label:  viewModel.buttonLabel,
+                        type: viewModel.canProceed ? . primary : .danger,
                         onTap: {
                             if viewModel.canProceed {
                                 withAnimation {
@@ -73,6 +76,7 @@ struct BillSheet: View {
                                         viewModel.submitBill()
                                     } else {
                                         viewModel.nextStep()
+                                        activateVoiceForCurrentStep()
                                     }
                                 }
                             }
@@ -81,9 +85,9 @@ struct BillSheet: View {
                 }
             }
         }
-        .padding(. vertical, 64)
+        .padding(.vertical, 64)
         .padding(.horizontal, 24)
-        .background(. bg)
+        .background(.bg)
         .ignoresSafeArea()
         .contentShape(Rectangle())
         .onTapGesture {
@@ -91,19 +95,130 @@ struct BillSheet: View {
         }
         .sheet(isPresented: $viewModel.showPaymentStatus) {
             PaymentStatusView(
-                status: viewModel.paymentStatus,
+                status:  viewModel.paymentStatus,
                 serviceTitle: viewModel.selectedBillType?.title ?? "سرویس قبض",
                 transactionDetails: viewModel.getTransactionDetails(),
                 transactionId: "۵۴۶۶۴۶۰۵۸",
                 date: "جمعه، ۲۱ آذر ۱۴۰۳"
             )
         }
+        .alert("خطا در دریافت اطلاعات", isPresented: $showErrorAlert) {
+            Button("باشه", role: .cancel) {
+                dismiss()
+            }
+        } message: {
+            Text(errorAlertMessage)
+        }
+        .onAppear {
+            setupVoiceFieldListener()
+            setupVoiceErrorListener()
+            if viewModel.currentStep == .phoneNumberOrBillId {
+                activateVoiceForCurrentStep()
+            }
+        }
+        .onDisappear {
+            voiceManager.resetContext()
+        }
     }
     
-    // ...  بقیه کد بدون تغییر
+    private func activateVoiceForCurrentStep() {
+        guard viewModel.currentStep == .phoneNumberOrBillId else {
+            return
+        }
+        
+        if viewModel.selectedBillType?.needsPhoneNumber == true {
+            voiceManager.startFieldInput(for: .phoneNumber)
+        } else {
+            voiceManager.startFieldInput(for: .billId)
+        }
+    }
+    
+    private func setupVoiceFieldListener() {
+        NotificationCenter.default.publisher(for: . voiceFieldInput)
+            .compactMap { $0.userInfo }
+            .sink { userInfo in
+                guard let fieldTypeString = userInfo["fieldType"] as? String,
+                      let value = userInfo["value"] as? String else {
+                    return
+                }
+                
+                DispatchQueue.main.async {
+                    handleVoiceInput(fieldType: fieldTypeString, value: value)
+                }
+            }
+            .store(in: &cancellables)
+    }
+    
+    private func setupVoiceErrorListener() {
+        NotificationCenter.default.publisher(for: .voiceFieldInputError)
+            .sink { notification in
+                DispatchQueue.main.async {
+                    errorAlertMessage = "خطا در دریافت اطلاعات از سرور.  لطفاً دوباره تلاش کنید."
+                    showErrorAlert = true
+                }
+            }
+            .store(in: &cancellables)
+    }
+    
+    private func handleVoiceInput(fieldType: String, value: String) {
+        print("🎯 Handling voice input - Field: \(fieldType), Value: \(value)")
+        
+        switch fieldType {
+        case FieldType.phoneNumber.rawValue:
+            guard value.count == 11, value.hasPrefix("09") else {
+                print("⚠️ Invalid phone number: \(value)")
+                
+                errorAlertMessage = "شماره موبایل نامعتبر است.\nشماره باید ۱۱ رقم و با ۰۹ شروع شود."
+                showErrorAlert = true
+                
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                    dismiss()
+                }
+                return
+            }
+            
+            viewModel.phoneNumber = value
+            viewModel.updatePhoneNumber(value)
+            print("✅ Phone number set: \(value)")
+            
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                if viewModel.canProceed {
+                    withAnimation {
+                        viewModel.nextStep()
+                    }
+                }
+            }
+            
+        case FieldType.billId.rawValue:
+            guard value.count >= 10 else {
+                print("⚠️ Invalid bill ID:  \(value)")
+                
+                errorAlertMessage = "شناسه قبض نامعتبر است.\nشناسه باید حداقل ۱۰ رقم باشد."
+                showErrorAlert = true
+                
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                    dismiss()
+                }
+                return
+            }
+            
+            viewModel.billId = value
+            print("✅ Bill ID set: \(value)")
+            
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                if viewModel.canProceed {
+                    withAnimation {
+                        viewModel.nextStep()
+                    }
+                }
+            }
+            
+        default:
+            break
+        }
+    }
 }
 
-// MARK: - Step Contents (بدون تغییر)
 extension BillSheet {
     @ViewBuilder
     func billTypeStepContent() -> some View {
@@ -121,13 +236,14 @@ extension BillSheet {
                 ForEach(BillType.allCases, id: \.self) { billType in
                     BillTypeCard(
                         billType: billType,
-                        isSelected: viewModel.selectedBillType == billType,
+                        isSelected:  viewModel.selectedBillType == billType,
                         onTap: {
                             withAnimation {
                                 viewModel.selectedBillType = billType
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                                     withAnimation {
                                         viewModel.nextStep()
+                                        activateVoiceForCurrentStep()
                                     }
                                 }
                             }
@@ -139,8 +255,19 @@ extension BillSheet {
     }
     
     @ViewBuilder
+    func phoneNumberOrBillIdContent() -> some View {
+        VStack(spacing: 16) {
+            if viewModel.selectedBillType?.needsPhoneNumber == true {
+                mobilePhoneContent()
+            } else {
+                billIdContent()
+            }
+        }
+    }
+    
+    @ViewBuilder
     func mobilePhoneContent() -> some View {
-        VStack(spacing: 0) {
+        VStack(spacing:  0) {
             PersianPhoneTextField(
                 text: $viewModel.phoneNumber,
                 isFocused: $isFocused
@@ -152,7 +279,7 @@ extension BillSheet {
             
             HStack {
                 Text("اپراتور")
-                    . font(.app(.Sub1))
+                    .font(. app(.Sub1))
                     .foregroundStyle(.primary1)
                 Spacer()
             }
@@ -161,12 +288,12 @@ extension BillSheet {
             HStack(spacing: 0) {
                 ChipButton(
                     label: "همراه اول",
-                    isSelected:  viewModel.selectedOperator == .mci
+                    isSelected:  viewModel.selectedOperator == . mci
                 )
                 Spacer()
                 ChipButton(
                     label: "ایرانسل",
-                    isSelected:  viewModel.selectedOperator == . irancell
+                    isSelected: viewModel.selectedOperator == .irancell
                 )
                 Spacer()
                 ChipButton(
@@ -220,11 +347,11 @@ extension BillSheet {
                 
                 HStack {
                     Text("مبلغ قابل پرداخت:")
-                        .font(.app(. Sub2))
+                        .font(.app(.Sub2))
                         .foregroundStyle(.primary1)
                     Spacer()
                     Text(viewModel.billAmount.toCurrencyFormat())
-                        .font(.app(.Headline5))
+                        .font(.app(. Headline5))
                         .foregroundStyle(.secondary1)
                 }
             }
@@ -233,22 +360,10 @@ extension BillSheet {
             .cornerRadius(12)
         }
     }
-    
-    @ViewBuilder
-    func phoneNumberOrBillIdContent() -> some View {
-        VStack(spacing:  16) {
-            if viewModel.selectedBillType?.needsPhoneNumber == true {
-                mobilePhoneContent()
-            } else {
-                billIdContent()
-            }
-        }
-    }
 }
 
-// MARK: - Supporting Views (بدون تغییر)
-struct BillTypeCard: View {
-    let billType: BillType
+struct BillTypeCard:  View {
+    let billType:  BillType
     let isSelected: Bool
     let onTap: () -> Void
     
@@ -259,11 +374,11 @@ struct BillTypeCard: View {
                 .frame(width: UIScreen.screenWidth / 6.33, height: UIScreen.screenHeight / 12.52)
                 .overlay {
                     Image(billType.icon)
-                        . frame(width: 32, height:  32)
+                        .frame(width: 32, height: 32)
                         .foregroundStyle(isSelected ? billType.color : . primary1.opacity(0.4))
                 }
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16)
+                    RoundedRectangle(cornerRadius:  16)
                         .stroke(isSelected ? billType.color : Color.clear, lineWidth: 2)
                 )
                 .padding(.bottom, 4)
@@ -292,13 +407,13 @@ struct PersianNumberTextField: View {
     let placeholder: String
     let label:  String
     
-    @State private var displayText: String = ""
+    @State private var displayText:  String = ""
     
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label)
                 .font(.app(.Sub1))
-                .foregroundStyle(. primary1)
+                .foregroundStyle(.primary1)
             
             ZStack {
                 TextField("", text: $text)
@@ -340,4 +455,5 @@ struct PersianNumberTextField: View {
 
 #Preview {
     BillSheet()
+        .environmentObject(VoiceRecognitionManager())
 }

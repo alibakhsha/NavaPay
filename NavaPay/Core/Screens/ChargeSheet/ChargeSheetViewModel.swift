@@ -48,6 +48,7 @@ class ChargeSheetViewModel:  ObservableObject {
     @Published var currentStep: ChargeStep = .phoneNumber
     @Published var showPaymentStatus = false
     @Published var paymentStatus: PaymentStatus = .success
+    private let biometricAuth = BiometricAuthManager()
     
     var isPhoneNumberValid: Bool {
         let cleanNumber = phoneNumber.replacingOccurrences(of: " ", with: "")
@@ -84,15 +85,34 @@ class ChargeSheetViewModel:  ObservableObject {
     func submitCharge() {
         guard let amount = selectedAmount else { return }
         
+        print("🔐 Requesting Face ID for charge payment...")
+        
+        biometricAuth.authenticateForPayment(amount: amount.toCurrencyFormat()) { [weak self] result in
+            guard let self = self else { return }
+            
+            switch result {
+            case . success:
+                print("✅ Face ID successful, processing charge payment...")
+                self.processPayment()
+                
+            case .failure(let error):
+                print("❌ Face ID failed: \(error.errorDescription ?? "")")
+                self.paymentStatus = .failed
+                self.showPaymentStatus = true
+            }
+        }
+    }
+    
+    private func processPayment() {
+        print("شارژ ثبت شد:")
+        print("شماره:  \(phoneNumber)")
+        print("اپراتور: \(selectedOperator.rawValue)")
+        print("مبلغ: \(selectedAmount ?? 0) ریال")
+        
         let isSuccess = Bool.random()
         
         paymentStatus = isSuccess ? .success : .failed
         showPaymentStatus = true
-        
-        print("شارژ ثبت شد:")
-        print("شماره:  \(phoneNumber)")
-        print("اپراتور: \(selectedOperator.rawValue)")
-        print("مبلغ:  \(amount) ریال")
     }
     
     func getTransactionDetails() -> [TransactionDetail] {

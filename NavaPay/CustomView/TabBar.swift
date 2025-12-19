@@ -26,7 +26,7 @@ struct CustomTabBar: View {
         }
         .frame(height: UIScreen.screenHeight / 13.3)
         .background(Color.secondary1)
-        .cornerRadius(99)
+        .cornerRadius(8)
     }
     
     @ViewBuilder

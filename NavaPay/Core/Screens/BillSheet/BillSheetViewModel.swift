@@ -108,12 +108,13 @@ class BillSheetViewModel: ObservableObject {
     @Published var showPaymentStatus = false
     @Published var paymentStatus: PaymentStatus = .success
     
+    private let biometricAuth = BiometricAuthManager()
+    
     init(initialCommand: VoiceCommand?  = nil) {
         if let command = initialCommand,
            let billType = BillType.from(voiceCommand: command) {
             self.selectedBillType = billType
             
-            // ✅ بعد از تنظیم billType، بره مرحله بعد
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                 withAnimation {
                     self?.nextStep()
@@ -194,10 +195,26 @@ class BillSheetViewModel: ObservableObject {
     func submitBill() {
         guard let billType = selectedBillType else { return }
         
-        let isSuccess = Bool.random()
+        print("🔐 Requesting Face ID for bill payment...")
         
-        paymentStatus = isSuccess ? .success : .failed
-        showPaymentStatus = true
+        biometricAuth.authenticateForPayment(amount: billAmount.toCurrencyFormat()) { [weak self] result in
+            guard let self = self else { return }
+            
+            switch result {
+            case .success:
+                print("✅ Face ID successful, processing bill payment...")
+                self.processBillPayment()
+                
+            case .failure(let error):
+                print("❌ Face ID failed: \(error.errorDescription ??  "")")
+                self.paymentStatus = .failed
+                self.showPaymentStatus = true
+            }
+        }
+    }
+    
+    private func processBillPayment() {
+        guard let billType = selectedBillType else { return }
         
         print("قبض ثبت شد:")
         print("نوع قبض: \(billType.rawValue)")
@@ -208,6 +225,11 @@ class BillSheetViewModel: ObservableObject {
             print("شناسه پرداخت: \(paymentId)")
         }
         print("مبلغ: \(billAmount) ریال")
+        
+        let isSuccess = Bool.random()
+        
+        paymentStatus = isSuccess ? .success : .failed
+        showPaymentStatus = true
     }
     
     func getTransactionDetails() -> [TransactionDetail] {

@@ -6,23 +6,16 @@
 //
 
 
-//
-//  ChargeSheet.swift
-//  NavaPay
-//
-//  Created by ali bakhsha on 9/27/1404 AP.
-//
-
-
 import SwiftUI
+import Combine
 
-enum ChargeStep: Int, CaseIterable {
+enum ChargeStep:  Int, CaseIterable {
     case phoneNumber = 1
     case amount = 2
     
-    var title:  String {
+    var title: String {
         switch self {
-        case .phoneNumber: return "شماره موبایل"
+        case .phoneNumber:  return "شماره موبایل"
         case .amount: return "مبلغ شارژ"
         }
     }
@@ -34,40 +27,46 @@ struct ChargeSheet: View {
     @EnvironmentObject var voiceManager: VoiceRecognitionManager
     @FocusState private var isFocused: Bool
     
+    @StateObject private var audioPlayer = AudioPlayerManager()
+    
+    @State private var cancellables = Set<AnyCancellable>()
+    @State private var shouldAutoSubmit = false
+    @State private var showErrorAlert = false
+    @State private var errorAlertMessage = ""
+    @State private var isPaymentButtonEnabled = false
+    
     var body: some View {
         VStack(spacing: 0) {
-            
-            
             VoiceButton(voiceManager: voiceManager)
                 .frame(height: 64)
                 .padding(.bottom, 24)
             
-            HStack{
+            HStack {
                 Image(.infoCircle)
                     .frame(width: 32, height: 32)
                 Spacer()
                 Text("شارژ موبایل")
-                    . font(.app(.Headline6))
-                    .foregroundStyle(. primary1)
+                    .font(.app(.Headline6))
+                    .foregroundStyle(.primary1)
                     .padding(.bottom, 8)
                 Spacer()
-                Image(. backButton)
-                    .frame(width: 24, height:  24)
+                Image(.backButton)
+                    .frame(width: 24, height: 24)
                     .onTapGesture {
                         if viewModel.currentStep == .phoneNumber {
                             dismiss()
                         } else {
                             withAnimation {
                                 viewModel.previousStep()
+                                isPaymentButtonEnabled = true
                             }
                         }
                     }
             }
             .padding(.bottom, 16)
             
-            // Content based on current step
             switch viewModel.currentStep {
-            case . phoneNumber:
+            case .phoneNumber:
                 phoneNumberStepContent()
             case .amount:
                 amountStepContent()
@@ -75,13 +74,12 @@ struct ChargeSheet: View {
             
             Spacer()
             
-            // Navigation Buttons
             HStack(spacing: 12) {
                 ButtonWidget(
                     label: viewModel.currentStep == .amount ? "پرداخت" : "تایید",
-                    type:  viewModel.canProceed ?  .primary : .danger,
+                    type: (viewModel.canProceed && isPaymentButtonEnabled) ? .primary : .danger,
                     onTap: {
-                        if viewModel.canProceed {
+                        if viewModel.canProceed && isPaymentButtonEnabled {
                             withAnimation {
                                 if viewModel.currentStep == .amount {
                                     viewModel.submitCharge()
@@ -92,10 +90,11 @@ struct ChargeSheet: View {
                         }
                     }
                 )
+                .disabled(!isPaymentButtonEnabled)
             }
         }
-        .padding(.vertical,64)
-        .padding(.horizontal,24)
+        .padding(.vertical, 64)
+        .padding(.horizontal, 24)
         .background(.bg)
         .ignoresSafeArea()
         .contentShape(Rectangle())
@@ -110,11 +109,138 @@ struct ChargeSheet: View {
                 transactionId: "۵۴۶۶۴۶۰۵۸",
                 date: "جمعه، ۲۱ آذر ۱۴۰۳"
             )
+            .environmentObject(voiceManager)
+        }
+        .alert("خطا در دریافت اطلاعات", isPresented: $showErrorAlert) {
+            Button("باشه", role: .cancel) {
+                dismiss()
+            }
+        } message: {
+            Text(errorAlertMessage)
+        }
+        .onAppear {
+            audioPlayer.voiceManager = voiceManager
+            setupVoiceFieldListener()
+            setupVoiceErrorListener()
+            voiceManager.startFieldInput(for: .phoneNumber)
+        }
+        .onDisappear {
+            voiceManager.resetContext()
+            audioPlayer.stopAudio()
+        }
+        .onChange(of: viewModel.currentStep) { oldStep, newStep in
+            if newStep == .amount && oldStep != .amount {
+                isPaymentButtonEnabled = false
+                playPaymentAmountPrompt()
+            } else if newStep == .phoneNumber {
+                isPaymentButtonEnabled = true
+            }
+        }
+    }
+    
+    private func playPaymentAmountPrompt() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            audioPlayer.playWelcomeSound(fileName: "paymentAmount", fileExtension: "mp3")
+            
+            voiceManager.startFieldInput(for: .amount)
+            
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                isPaymentButtonEnabled = true
+            }
+        }
+    }
+    
+    private func setupVoiceFieldListener() {
+        NotificationCenter.default.publisher(for: .voiceFieldInput)
+            .compactMap { $0.userInfo }
+            .sink { userInfo in
+                guard let fieldTypeString = userInfo["fieldType"] as? String,
+                      let value = userInfo["value"] as? String else {
+                    return
+                }
+                
+                DispatchQueue.main.async {
+                    handleVoiceInput(fieldType: fieldTypeString, value: value)
+                }
+            }
+            .store(in: &cancellables)
+    }
+    
+    private func setupVoiceErrorListener() {
+        NotificationCenter.default.publisher(for: .voiceFieldInputError)
+            .sink { notification in
+                DispatchQueue.main.async {
+                    errorAlertMessage = "خطا در دریافت اطلاعات از سرور. لطفاً دوباره تلاش کنید."
+                    showErrorAlert = true
+                }
+            }
+            .store(in: &cancellables)
+    }
+    
+    private func handleVoiceInput(fieldType: String, value: String) {
+        print("🎯 Handling voice input - Field: \(fieldType), Value: \(value)")
+        
+        switch fieldType {
+        case FieldType.phoneNumber.rawValue:
+            guard value.count == 11, value.hasPrefix("09") else {
+                print("⚠️ Invalid phone number: \(value)")
+                
+                errorAlertMessage = "شماره موبایل نامعتبر است.\nشماره باید ۱۱ رقم و با ۰۹ شروع شود."
+                showErrorAlert = true
+                
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                    dismiss()
+                }
+                return
+            }
+            
+            viewModel.phoneNumber = value
+            viewModel.updatePhoneNumber(value)
+            print("✅ Phone number set: \(value)")
+            
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                if viewModel.canProceed {
+                    withAnimation {
+                        viewModel.nextStep()
+                        shouldAutoSubmit = true
+                    }
+                }
+            }
+            
+        case FieldType.amount.rawValue:
+            let cleanValue = value.replacingOccurrences(of: ",", with: "")
+                                  .replacingOccurrences(of: " ", with: "")
+            
+            guard let amount = Int(cleanValue), amount > 0 else {
+                print("⚠️ Invalid amount: \(cleanValue)")
+                
+                errorAlertMessage = "مبلغ وارد شده نامعتبر است."
+                showErrorAlert = true
+                
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                    dismiss()
+                }
+                return
+            }
+            
+            viewModel.selectedAmount = amount
+            print("✅ Amount set: \(amount)")
+            
+            if shouldAutoSubmit && viewModel.currentStep == .amount {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
+                    if isPaymentButtonEnabled {
+                        print("🚀 Auto-submitting payment...")
+                        viewModel.submitCharge()
+                    }
+                }
+            }
+            
+        default:
+            break
         }
     }
 }
 
-// MARK: - Step Contents
 extension ChargeSheet {
     @ViewBuilder
     func phoneNumberStepContent() -> some View {
@@ -126,7 +252,7 @@ extension ChargeSheet {
             .onChange(of: viewModel.phoneNumber) { _, newValue in
                 viewModel.updatePhoneNumber(newValue)
             }
-            .padding(. bottom, 24)
+            .padding(.bottom, 24)
             
             HStack {
                 Text("اپراتور")
@@ -138,7 +264,7 @@ extension ChargeSheet {
             
             HStack(spacing: 0) {
                 ChipButton(
-                    label:  "همراه اول",
+                    label: "همراه اول",
                     isSelected: viewModel.selectedOperator == .mci
                 )
                 Spacer()
@@ -148,34 +274,34 @@ extension ChargeSheet {
                 )
                 Spacer()
                 ChipButton(
-                    label:  "رایتل",
+                    label: "رایتل",
                     isSelected: viewModel.selectedOperator == .rightel
                 )
             }
             .padding(.bottom, 24)
             
-            HStack{
+            HStack {
                 Text("عملیات قبلی")
-                    .font(. app(.Sub1))
+                    .font(.app(.Sub1))
                     .foregroundStyle(.primary1)
                     .padding(.bottom, 8)
                 Spacer()
             }
             
-            HStack{
+            HStack {
                 Text("شماره موبایل")
                     .font(.app(.Sub1))
                     .foregroundStyle(.primary1)
                 Spacer()
                 Text("09019999999".convertToPersianDigits())
-                    .font(.app(. Sub1))
+                    .font(.app(.Sub1))
                     .foregroundStyle(.primary1)
             }
             .padding(.vertical, 16)
-            .padding(. horizontal, 24)
+            .padding(.horizontal, 24)
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(. secondary1, lineWidth: 1)
+                    .stroke(.secondary1, lineWidth: 1)
             )
         }
     }
@@ -186,63 +312,17 @@ extension ChargeSheet {
             HStack {
                 Text("مبلغ شارژ (ریال):")
                     .font(.app(.Sub1))
-                    . foregroundStyle(.primary1)
+                    .foregroundStyle(.primary1)
                 Spacer()
             }
             .padding(.bottom, 16)
             
             PersianPriceTextField(
                 amount: $viewModel.selectedAmount,
-                isFocused:  $isFocused
+                isFocused: $isFocused
             )
             .padding(.bottom, 24)
         }
-    }
-}
-
-// MARK:  - Step Indicator Component
-struct StepIndicator: View {
-    let currentStep: ChargeStep
-    let totalSteps: Int
-    
-    var body: some View {
-        HStack(spacing:  8) {
-            ForEach(1...totalSteps, id: \.self) { step in
-                HStack(spacing:  4) {
-                    Circle()
-                        .fill(step <= currentStep.rawValue ? Color.secondary1 : Color.primary1.opacity(0.2))
-                        .frame(width: 8, height: 8)
-                    
-                    if step < totalSteps {
-                        Rectangle()
-                            .fill(step < currentStep.rawValue ?  Color.secondary1 : Color.primary1.opacity(0.2))
-                            .frame(height: 2)
-                    }
-                }
-            }
-        }
-        .padding(.horizontal, 24)
-    }
-}
-
-// MARK: - Info Row Component
-struct InfoRow: View {
-    let title: String
-    let value: String
-    
-    var body: some View {
-        HStack {
-            Text(title)
-                .font(.app(.Sub2))
-                .foregroundStyle(.primary1)
-            Spacer()
-            Text(value)
-                .font(.app(.Sub2))
-                .foregroundStyle(.primary1)
-        }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 16)
-        .cornerRadius(8)
     }
 }
 
@@ -250,10 +330,7 @@ struct ChipButton: View {
     let label: String
     let isSelected: Bool
     
-    init(
-        label: String,
-        isSelected: Bool = false
-    ) {
+    init(label: String, isSelected: Bool = false) {
         self.label = label
         self.isSelected = isSelected
     }
@@ -269,7 +346,8 @@ struct ChipButton: View {
         default:
             return .primary1
         }
-    }    
+    }
+    
     private var icon: Image {
         switch label {
         case "رایتل":
@@ -285,16 +363,19 @@ struct ChipButton: View {
     
     var body: some View {
         HStack(spacing: 8) {
-            isSelected ? icon
-                .frame(width: 24, height: 24)
-                .foregroundStyle(isSelected ?  operatorColor : .primary1.opacity(0.2)) :
-            Image(.majesticonsSimCardLine)
-                .frame(width: 24, height: 24)
-                .foregroundStyle(isSelected ?  operatorColor : .primary1.opacity(0.2))
+            if isSelected {
+                icon
+                    .frame(width: 24, height: 24)
+                    .foregroundStyle(operatorColor)
+            } else {
+                Image(.majesticonsSimCardLine)
+                    .frame(width: 24, height: 24)
+                    .foregroundStyle(Color.primary1.opacity(0.2))
+            }
             
             Text(label)
                 .font(.app(.Sub2))
-                .foregroundStyle(isSelected ? . primary1 : .primary1.opacity(0.2))
+                .foregroundStyle(isSelected ? .primary1 : .primary1.opacity(0.2))
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 12)
@@ -308,4 +389,5 @@ struct ChipButton: View {
 
 #Preview {
     ChargeSheet()
+        .environmentObject(VoiceRecognitionManager())
 }

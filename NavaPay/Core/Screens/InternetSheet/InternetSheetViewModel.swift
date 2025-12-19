@@ -36,6 +36,7 @@ class InternetSheetViewModel: ObservableObject {
     @Published var currentStep: InternetStep = . phoneNumber
     @Published var showPaymentStatus = false
     @Published var paymentStatus: PaymentStatus = .success
+    private let biometricAuth = BiometricAuthManager()
     
     var isPhoneNumberValid: Bool {
         let cleanNumber = phoneNumber.replacingOccurrences(of:  " ", with: "")
@@ -72,17 +73,38 @@ class InternetSheetViewModel: ObservableObject {
     func submitInternet() {
         guard let package = selectedPackage else { return }
         
-        let isSuccess = Bool.random()
+        print("🔐 Requesting Face ID for internet package...")
         
-        paymentStatus = isSuccess ? .success : .failed
-        showPaymentStatus = true
+        biometricAuth.authenticateForPayment(amount: package.price.toCurrencyFormat()) { [weak self] result in
+            guard let self = self else { return }
+            
+            switch result {
+            case .success:
+                print("✅ Face ID successful, processing internet purchase...")
+                self.processInternetPurchase()
+                
+            case .failure(let error):
+                print("❌ Face ID failed: \(error.errorDescription ?? "")")
+                self.paymentStatus = .failed
+                self.showPaymentStatus = true
+            }
+        }
+    }
+    
+    private func processInternetPurchase() {
+        guard let package = selectedPackage else { return }
         
         print("بسته اینترنت ثبت شد:")
         print("شماره:  \(phoneNumber)")
         print("اپراتور: \(selectedOperator.rawValue)")
         print("دسته:  \(selectedCategory.rawValue)")
-        print("بسته:  \(package.title)")
+        print("بسته: \(package.title)")
         print("مبلغ: \(package.price) ریال")
+        
+        let isSuccess = Bool.random()
+        
+        paymentStatus = isSuccess ? .success : . failed
+        showPaymentStatus = true
     }
     
     func getTransactionDetails() -> [TransactionDetail] {
@@ -98,25 +120,9 @@ class InternetSheetViewModel: ObservableObject {
                 value: package.title
             ),
             TransactionDetail(
-                title: "حجم",
-                value: package.volume
-            ),
-            TransactionDetail(
-                title: "مدت اعتبار",
-                value:  package.validity
-            ),
-            TransactionDetail(
-                title:  "دسته",
-                value: selectedCategory.rawValue
-            ),
-            TransactionDetail(
                 title: "شماره موبایل",
                 value: phoneNumber.convertToPersianDigits()
             ),
-            TransactionDetail(
-                title: "اپراتور",
-                value: selectedOperator.rawValue
-            )
         ]
     }
     

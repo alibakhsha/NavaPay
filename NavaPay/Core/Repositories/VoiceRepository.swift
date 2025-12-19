@@ -12,6 +12,7 @@ import Alamofire
 
 protocol VoiceRepositoryProtocol {
     func transcribeAudio(audioURL: URL) -> AnyPublisher<VoiceCommand, Error>
+    func transcribeFieldInput(audioURL: URL) -> AnyPublisher<VoiceFieldResponse, Error>
 }
 
 class VoiceRepository: VoiceRepositoryProtocol {
@@ -21,7 +22,7 @@ class VoiceRepository: VoiceRepositoryProtocol {
     init(apiService: ApiServiceProtocol = ApiService()) {
         self.apiService = apiService
     }
-    
+
     func transcribeAudio(audioURL: URL) -> AnyPublisher<VoiceCommand, Error> {
         let endpoint = Constants.Urls.voice
         
@@ -35,14 +36,11 @@ class VoiceRepository: VoiceRepositoryProtocol {
         let fileName = audioURL.lastPathComponent
         let mimeType = "audio/m4a"
         
-        // ✨ نام فیلد:  audioFile
         let files:  [String: (data: Data, fileName: String, mimeType: String)] = [
             "audioFile": (data: audioData, fileName: fileName, mimeType: mimeType)
         ]
         
-        print("📤 Sending file:  \(fileName)")
-        print("📤 MIME type: \(mimeType)")
-        print("📤 Endpoint: \(endpoint)")
+        print("📤 Sending to:  \(endpoint)")
         
         return apiService.multipartRequest(
             endpoint,
@@ -53,32 +51,57 @@ class VoiceRepository: VoiceRepositoryProtocol {
             expecting: VoiceCommandResponse.self
         )
         .map { response in
-            print("✅ Transcription successful!")
-            print("✅ Resolved Action: \(response.resolvedAction)")
-            print("✅ Command: \(response.command.rawValue)")
+            print("✅ Navigation command:  \(response.command.rawValue)")
             return response.command
         }
         .mapError { error in
-            print("❌ Transcription failed:  \(error)")
-            
-            if let afError = error as? AFError {
-                switch afError {
-                case .responseValidationFailed(let reason):
-                    print("❌ Validation failed: \(reason)")
-                case .responseSerializationFailed(let reason):
-                    print("❌ Serialization failed:  \(reason)")
-                default:
-                    print("❌ Other AF Error:  \(afError)")
-                }
-            }
-            
+            print("❌ Navigation failed: \(error)")
+            return VoiceError.transcriptionFailed(error)
+        }
+        .eraseToAnyPublisher()
+    }
+    
+
+    func transcribeFieldInput(audioURL: URL) -> AnyPublisher<VoiceFieldResponse, Error> {
+        let endpoint = Constants.Urls.voiceFieldInput
+        
+        guard let audioData = try? Data(contentsOf: audioURL) else {
+            return Fail(error: VoiceError.invalidAudioFile)
+                .eraseToAnyPublisher()
+        }
+        
+        print("📊 Field input audio size: \(audioData.count) bytes")
+        
+        let fileName = audioURL.lastPathComponent
+        let mimeType = "audio/m4a"
+        
+        let files: [String: (data: Data, fileName: String, mimeType: String)] = [
+            "audioFile": (data: audioData, fileName: fileName, mimeType: mimeType)
+        ]
+        
+        print("📤 Sending to field input API:  \(endpoint)")
+        
+        return apiService.multipartRequest(
+            endpoint,
+            method:  .post,
+            parameters: nil,
+            files: files,
+            headers: nil,
+            expecting: VoiceFieldResponse.self
+        )
+        .map { response in
+            print("✅ Field value received: \(response.fieldValue)")
+            return response
+        }
+        .mapError { error in
+            print("❌ Field input failed: \(error)")
             return VoiceError.transcriptionFailed(error)
         }
         .eraseToAnyPublisher()
     }
 }
 
-// MARK:  - Voice Errors
+// MARK: - Voice Errors
 enum VoiceError: LocalizedError {
     case invalidAudioFile
     case transcriptionFailed(Error)

@@ -13,17 +13,18 @@ struct MainScreen:  View {
     @StateObject private var coordinator = Coordinator()
     @StateObject private var voiceManager = VoiceRecognitionManager()
     @State private var selectedTab:  TabBarItem = .home
+    @State private var hasPlayedWelcomeInSession = false
     
     var body: some View {
         NavigationStack(path: $coordinator.path) {
             ZStack(alignment: .bottom) {
                 Group {
                     switch selectedTab {
-                    case . home:
-                        HomeScreen()
+                    case .home:
+                        HomeScreen(hasPlayedWelcomeInSession: $hasPlayedWelcomeInSession)
                             .tag(TabBarItem.home)
                     case .navaAi:
-                        NavaAiScreen()
+                        NavaAiScreen(selectedTab: $selectedTab)
                             .tag(TabBarItem.navaAi)
                     case .setting:
                         SettingScreen()
@@ -33,10 +34,13 @@ struct MainScreen:  View {
                 .animation(.easeInOut(duration: 0.2), value: selectedTab)
                 
                 VStack {
-                    Spacer()
-                    CustomTabBar(selectedTab: $selectedTab)
-                        .padding(.bottom, 16)
-                        .padding(.horizontal, 24)
+                    if selectedTab != .navaAi {
+                        Spacer()
+                        CustomTabBar(selectedTab: $selectedTab)
+                            .padding(.bottom, 16)
+                            .padding(.horizontal, 24)
+                    }
+
                 }
             }
             .ignoresSafeArea(.keyboard)
