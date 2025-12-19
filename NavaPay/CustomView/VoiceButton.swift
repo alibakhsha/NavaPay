@@ -20,25 +20,35 @@ struct VoiceButton: View {
     @State private var isExpanded = false
     @State private var pulseScale: CGFloat = 1.0
     
-    var body: some View {
-        buttonContent
-            .background(buttonBackground)
-            .scaleEffect(isExpanded ? 1 : 0.8)
-            .opacity(isExpanded ? 1 : 0)
-            .shadow(color: shadowColor, radius: shadowRadius, x: 0, y:  4)
-            .overlay(pulseOverlay)
-            .animation(.spring(response: 0.4, dampingFraction: 0.7), value: voiceManager.isRecording)
-            .animation(.spring(response: 0.4, dampingFraction: 0.7), value: voiceManager.isListening)
-            .animation(.spring(response: 0.4, dampingFraction: 0.7), value: isExpanded)
-            .onAppear { animateAppearance() }
-            .onChange(of: voiceManager.isRecording) { oldValue, newValue in
-                handleRecordingChange(oldValue, newValue)
-            }
-            .onTapGesture { handleTap() }
+    var body:  some View {
+        VStack(spacing: 8) {
+            buttonContent
+                .background(buttonBackground)
+                .scaleEffect(isExpanded ? 1 :  0.8)
+                .opacity(isExpanded ? 1 : 0)
+                .shadow(color: shadowColor, radius: shadowRadius, x: 0, y: 4)
+                .overlay(pulseOverlay)
+                .animation(.spring(response: 0.4, dampingFraction: 0.7), value: voiceManager.isRecording)
+                .animation(.spring(response: 0.4, dampingFraction: 0.7), value: voiceManager.isListening)
+                .animation(.spring(response: 0.4, dampingFraction: 0.7), value: isExpanded)
+                .onAppear { animateAppearance() }
+                .onChange(of: voiceManager.isRecording) { oldValue, newValue in
+                    handleRecordingChange(oldValue, newValue)
+                }
+                .onTapGesture { handleTap() }
+            
+//            // ✨ Progress Bar
+//            if voiceManager.isUploading {
+//                ProgressView()
+//                    .progressViewStyle(LinearProgressViewStyle(tint: . secondary1))
+//                    .scaleEffect(x: 1, y: 0.5, anchor: .center)
+//                    .transition(.opacity.combined(with: .scale))
+//            }
+        }
     }
 }
 
-// MARK: - View Components
+// MARK:  - View Components
 private extension VoiceButton {
     
     var buttonContent: some View {
@@ -51,11 +61,11 @@ private extension VoiceButton {
     }
     
     @ViewBuilder
-    var statusIndicator: some View {
+    var statusIndicator:  some View {
         if voiceManager.isRecording {
-            LottieView(animationName: "VoiceVisualization", color: .white)
+            LottieView(animationName: "VoiceVisualization", color: . white)
                 .frame(height: 40)
-                .transition(. scale.combined(with: .opacity))
+                .transition(.scale.combined(with: .opacity))
         } else if voiceManager.isListening {
             Circle()
                 .fill(Color.white.opacity(0.3))
@@ -72,11 +82,11 @@ private extension VoiceButton {
     }
     
     var microphoneColor: Color {
-        voiceManager.isRecording ?  .white : .secondary1
+        voiceManager.isRecording ? . white : .secondary1
     }
 }
 
-// MARK:  - Background & Effects
+// MARK: - Background & Effects
 private extension VoiceButton {
     
     var buttonBackground: some View {
@@ -120,8 +130,8 @@ private extension VoiceButton {
         }
     }
     
-    func handleRecordingChange(_ oldValue: Bool, _ newValue: Bool) {
-        print("🔄 Recording state:  \(oldValue) → \(newValue)")
+    func handleRecordingChange(_ oldValue: Bool, _ newValue:  Bool) {
+        print("🔄 Recording state: \(oldValue) → \(newValue)")
         
         if newValue {
             startPulseAnimation()
@@ -133,13 +143,12 @@ private extension VoiceButton {
     func startPulseAnimation() {
         withAnimation(
             .easeInOut(duration: 1.0)
-            .repeatForever(autoreverses:  true)
+            .repeatForever(autoreverses: true)
         ) {
             pulseScale = 1.15
         }
     }
     
-
     func stopPulseAnimation() {
         withAnimation(. spring(response: 0.3, dampingFraction: 0.7)) {
             pulseScale = 1.0
@@ -156,7 +165,7 @@ private extension VoiceButton {
     }
     
     func triggerHapticFeedback() {
-        let impact = UIImpactFeedbackGenerator(style: .medium)
+        let impact = UIImpactFeedbackGenerator(style:  .medium)
         impact.impactOccurred()
     }
     
@@ -171,7 +180,16 @@ private extension VoiceButton {
     }
 }
 
-// MARK: - Preview
+// MARK:  - Preview
 #Preview {
-    VoiceButton(voiceManager: VoiceRecognitionManager())
+    VStack(spacing: 40) {
+        VoiceButton(voiceManager: VoiceRecognitionManager())
+        
+        VoiceButton(voiceManager:  {
+            let vm = VoiceRecognitionManager()
+            vm.isUploading = true
+            return vm
+        }())
+    }
+    .padding()
 }

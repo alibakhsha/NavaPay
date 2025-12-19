@@ -121,26 +121,82 @@ class ApiService: ApiServiceProtocol {
                 return
             }
 
+            print("🌐 Making multipart request to: \(url)")
+
             AF.upload(multipartFormData: { multipartFormData in
-                // Append text parameters
                 parameters?.forEach { key, value in
                     if let stringValue = value as? String {
+                        print("📎 Appending param - Key: \(key), Value: \(stringValue)")
                         multipartFormData.append(Data(stringValue.utf8), withName: key)
                     }
                 }
 
-                // Append files (can be audio, image, etc.)
                 files?.forEach { key, fileInfo in
-                    multipartFormData.append(fileInfo.data, withName: key, fileName: fileInfo.fileName, mimeType: fileInfo.mimeType)
+                    print("📎 Appending file - Key: \(key), Filename: \(fileInfo.fileName), Size: \(fileInfo.data.count) bytes, MIME: \(fileInfo.mimeType)")
+                    multipartFormData.append(
+                        fileInfo.data,
+                        withName: key,
+                        fileName: fileInfo.fileName,
+                        mimeType:  fileInfo.mimeType
+                    )
                 }
             }, to: url, method: method, headers: HTTPHeaders(headers ?? [:]))
-            .validate()
-            .responseDecodable(of: T.self) { response in
-                switch response.result {
-                case .success(let decodedData):
-                    promise(.success(decodedData))
-                case .failure(let error):
+            .responseData { response in
+                // ✨ لاگ کامل Response
+                print("📥 ========== RESPONSE ==========")
+                print("📥 Status Code: \(response.response?.statusCode ?? -1)")
+                
+                if let data = response.data {
+                    if let responseString = String(data: data, encoding: .utf8) {
+                        print("📥 Response Body: \(responseString)")  // ✨ این خط مهمه!
+                    } else {
+                        print("📥 Response Body (raw bytes): \(data.count) bytes")
+                    }
+                } else {
+                    print("📥 No response body")
+                }
+                print("📥 ===============================")
+                
+                // بررسی status code
+                guard let statusCode = response.response?.statusCode else {
+                    promise(.failure(URLError(.badServerResponse)))
+                    return
+                }
+                
+                if !(200...299).contains(statusCode) {
+                    let errorMessage = String(data: response.data ?? Data(), encoding: .utf8) ?? "Unknown error"
+                    print("❌ Server error (\(statusCode)): \(errorMessage)")
+                    
+                    let error = NSError(
+                        domain: "APIService",
+                        code: statusCode,
+                        userInfo: [
+                            NSLocalizedDescriptionKey: "Server returned status code \(statusCode)",
+                            "responseBody": errorMessage
+                        ]
+                    )
                     promise(.failure(error))
+                    return
+                }
+                
+                // اگر موفق بود
+                switch response.result {
+                case . success(let data):
+                    do {
+                        let decoder = JSONDecoder()
+                        let decodedData = try decoder.decode(T.self, from: data)
+                        print("✅ Successfully decoded response")
+                        promise(.success(decodedData))
+                    } catch {
+                        print("❌ Decoding error: \(error)")
+                        if let dataString = String(data: data, encoding: .utf8) {
+                            print("❌ Failed to decode:  \(dataString)")
+                        }
+                        promise(.failure(error))
+                    }
+                case .failure(let error):
+                    print("❌ Request failed:  \(error)")
+                    promise(. failure(error))
                 }
             }
         }

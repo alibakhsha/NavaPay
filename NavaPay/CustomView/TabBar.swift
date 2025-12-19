@@ -35,7 +35,7 @@ struct CustomTabBar: View {
             if !coordinator.path.isEmpty {
                 coordinator.popToRoot()
             }
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(.easeIn) {
                 selectedTab = tab
             }
         } label:  {

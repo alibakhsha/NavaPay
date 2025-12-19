@@ -8,13 +8,14 @@
 import Foundation
 import SwiftUI
 
-//let baseUrl: String = "http://46.249.101.76:3000"
+let baseURL: String = "http://185.110.191.74:8080"
 
 struct Constants{
     
     
     //MARK: URLs
     struct Urls {
-        
+        //voice
+        static let voice = "\(baseURL)/api/voice/navigation/command"
     }
 }

@@ -8,32 +8,37 @@
 
 import SwiftUI
 
-struct BillSheet:  View {
+struct BillSheet: View {
     @Environment(\.dismiss) var dismiss
-    @StateObject private var viewModel = BillSheetViewModel()
-    @EnvironmentObject var voiceManager: VoiceRecognitionManager
+    @StateObject private var viewModel:  BillSheetViewModel
+    @EnvironmentObject var voiceManager:  VoiceRecognitionManager
     @FocusState private var isFocused: Bool
     
-    var body: some View {
+    // ✅ اضافه کردن initializer
+    init(selectedCommand:  VoiceCommand?  = nil) {
+        // ✅ ساخت ViewModel با command
+        _viewModel = StateObject(wrappedValue: BillSheetViewModel(initialCommand: selectedCommand))
+    }
+    
+    var body:  some View {
         VStack(spacing: 0) {
-            
             VoiceButton(voiceManager: voiceManager)
                 .frame(height: 64)
                 .padding(.bottom, 24)
             
             HStack {
-                Image(.infoCircle)
-                    . frame(width: 32, height:  32)
+                Image(. infoCircle)
+                    .frame(width: 32, height: 32)
                 Spacer()
                 Text(viewModel.sheetTitle)
-                    . font(.app(. Headline6))
-                    .foregroundStyle(. primary1)
+                    .font(. app(. Headline6))
+                    . foregroundStyle(.primary1)
                     .padding(.bottom, 8)
                 Spacer()
                 Image(.backButton)
                     .frame(width: 24, height: 24)
                     .onTapGesture {
-                        if viewModel.currentStep == .billType {
+                        if viewModel.currentStep == . billType {
                             dismiss()
                         } else {
                             withAnimation {
@@ -60,8 +65,8 @@ struct BillSheet:  View {
                 HStack(spacing: 12) {
                     ButtonWidget(
                         label: viewModel.buttonLabel,
-                        type:  viewModel.canProceed ?  . primary : .danger,
-                        onTap:  {
+                        type: viewModel.canProceed ? .primary : .danger,
+                        onTap: {
                             if viewModel.canProceed {
                                 withAnimation {
                                     if viewModel.currentStep == .confirmation {
@@ -76,7 +81,7 @@ struct BillSheet:  View {
                 }
             }
         }
-        .padding(.vertical, 64)
+        .padding(. vertical, 64)
         .padding(.horizontal, 24)
         .background(. bg)
         .ignoresSafeArea()
@@ -94,9 +99,11 @@ struct BillSheet:  View {
             )
         }
     }
+    
+    // ...  بقیه کد بدون تغییر
 }
 
-// MARK: - Step Contents
+// MARK: - Step Contents (بدون تغییر)
 extension BillSheet {
     @ViewBuilder
     func billTypeStepContent() -> some View {
@@ -115,7 +122,7 @@ extension BillSheet {
                     BillTypeCard(
                         billType: billType,
                         isSelected: viewModel.selectedBillType == billType,
-                        onTap:  {
+                        onTap: {
                             withAnimation {
                                 viewModel.selectedBillType = billType
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
@@ -132,19 +139,8 @@ extension BillSheet {
     }
     
     @ViewBuilder
-    func phoneNumberOrBillIdContent() -> some View {
-        VStack(spacing: 16) {
-            if viewModel.selectedBillType?.needsPhoneNumber == true {
-                mobilePhoneContent()
-            } else {
-                billIdContent()
-            }
-        }
-    }
-    
-    @ViewBuilder
     func mobilePhoneContent() -> some View {
-        VStack(spacing:   0) {
+        VStack(spacing: 0) {
             PersianPhoneTextField(
                 text: $viewModel.phoneNumber,
                 isFocused: $isFocused
@@ -160,16 +156,16 @@ extension BillSheet {
                     .foregroundStyle(.primary1)
                 Spacer()
             }
-            .padding(. bottom, 8)
+            .padding(.bottom, 8)
             
             HStack(spacing: 0) {
                 ChipButton(
                     label: "همراه اول",
-                    isSelected: viewModel.selectedOperator == .mci
+                    isSelected:  viewModel.selectedOperator == .mci
                 )
                 Spacer()
                 ChipButton(
-                    label:  "ایرانسل",
+                    label: "ایرانسل",
                     isSelected:  viewModel.selectedOperator == . irancell
                 )
                 Spacer()
@@ -200,7 +196,7 @@ extension BillSheet {
             VStack(spacing: 8) {
                 InfoRow(
                     title: "نوع قبض",
-                    value:  viewModel.selectedBillType?.rawValue ?? ""
+                    value: viewModel.selectedBillType?.rawValue ?? ""
                 )
                 
                 if viewModel.selectedBillType?.needsPhoneNumber == true {
@@ -224,11 +220,11 @@ extension BillSheet {
                 
                 HStack {
                     Text("مبلغ قابل پرداخت:")
-                        .font(.app(.Sub2))
+                        .font(.app(. Sub2))
                         .foregroundStyle(.primary1)
                     Spacer()
                     Text(viewModel.billAmount.toCurrencyFormat())
-                        . font(.app(. Headline5))
+                        .font(.app(.Headline5))
                         .foregroundStyle(.secondary1)
                 }
             }
@@ -237,33 +233,44 @@ extension BillSheet {
             .cornerRadius(12)
         }
     }
+    
+    @ViewBuilder
+    func phoneNumberOrBillIdContent() -> some View {
+        VStack(spacing:  16) {
+            if viewModel.selectedBillType?.needsPhoneNumber == true {
+                mobilePhoneContent()
+            } else {
+                billIdContent()
+            }
+        }
+    }
 }
 
-// MARK: - Bill Type Card
+// MARK: - Supporting Views (بدون تغییر)
 struct BillTypeCard: View {
     let billType: BillType
-    let isSelected:  Bool
-    let onTap:  () -> Void
+    let isSelected: Bool
+    let onTap: () -> Void
     
     var body: some View {
         VStack(spacing: 0) {
             RoundedRectangle(cornerRadius: 16)
-                .fill(isSelected ?  billType.color.opacity(0.15) : Color(hex: "#F9FAFF"))
+                .fill(isSelected ? billType.color.opacity(0.15) : Color(hex: "#F9FAFF"))
                 .frame(width: UIScreen.screenWidth / 6.33, height: UIScreen.screenHeight / 12.52)
                 .overlay {
                     Image(billType.icon)
-                        . frame(width: 32, height: 32)
-                        .foregroundStyle(isSelected ?  billType.color : .primary1.opacity(0.4))
+                        . frame(width: 32, height:  32)
+                        .foregroundStyle(isSelected ? billType.color : . primary1.opacity(0.4))
                 }
                 .overlay(
                     RoundedRectangle(cornerRadius: 16)
-                        .stroke(isSelected ?  billType.color : Color.clear, lineWidth: 2)
+                        .stroke(isSelected ? billType.color : Color.clear, lineWidth: 2)
                 )
                 .padding(.bottom, 4)
             
             Text(billType.label)
                 .font(.app(. Sub1))
-                .foregroundStyle(isSelected ? .primary1 : .primary1.opacity(0.6))
+                .foregroundStyle(isSelected ? . primary1 : .primary1.opacity(0.6))
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.6)
@@ -271,7 +278,7 @@ struct BillTypeCard: View {
             
             Spacer(minLength: 0)
         }
-        .frame(maxWidth: UIScreen.screenWidth / 6.33, maxHeight: UIScreen.screenHeight / 6.98, alignment: . top)
+        .frame(maxWidth: UIScreen.screenWidth / 6.33, maxHeight: UIScreen.screenHeight / 6.98, alignment: .top)
         .contentShape(Rectangle())
         .onTapGesture {
             onTap()
@@ -279,7 +286,6 @@ struct BillTypeCard: View {
     }
 }
 
-// MARK: - Persian Number TextField
 struct PersianNumberTextField: View {
     @Binding var text: String
     @FocusState.Binding var isFocused: Bool
@@ -288,18 +294,18 @@ struct PersianNumberTextField: View {
     
     @State private var displayText: String = ""
     
-    var body:  some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label)
-                .font(.app(. Sub1))
-                .foregroundStyle(.primary1)
+                .font(.app(.Sub1))
+                .foregroundStyle(. primary1)
             
             ZStack {
                 TextField("", text: $text)
                     .keyboardType(.numberPad)
                     .focused($isFocused)
                     .font(.app(.Sub1))
-                    .foregroundStyle(. clear)
+                    .foregroundStyle(.clear)
                     .tint(.clear)
                     .multilineTextAlignment(.center)
                     .onChange(of: text) { _, newValue in
@@ -312,7 +318,7 @@ struct PersianNumberTextField: View {
                 HStack {
                     Text(displayText.isEmpty ? placeholder : displayText)
                         .foregroundColor(displayText.isEmpty ? .gray : Color(hex: "#000000"))
-                        .font(.app(.Sub1))
+                        .font(. app(.Sub1))
                 }
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .center)
@@ -323,7 +329,7 @@ struct PersianNumberTextField: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
                     .stroke(
-                        isFocused ? Color(hex:"#2566ED") : Color.gray.opacity(0.3),
+                        isFocused ? Color(hex: "#2566ED") : Color.gray.opacity(0.3),
                         lineWidth: 1
                     )
             )

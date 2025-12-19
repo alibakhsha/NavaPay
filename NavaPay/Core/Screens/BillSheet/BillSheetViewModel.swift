@@ -8,14 +8,15 @@
 import SwiftUI
 import Combine
 
-enum BillStep:   Int, CaseIterable {
+// MARK: - Enums
+enum BillStep:  Int, CaseIterable {
     case billType = 1
     case phoneNumberOrBillId = 2
     case confirmation = 3
     
-    var title:  String {
+    var title: String {
         switch self {
-        case .billType: return "نوع قبض"
+        case . billType:  return "نوع قبض"
         case .phoneNumberOrBillId: return "اطلاعات قبض"
         case .confirmation: return "تایید و پرداخت"
         }
@@ -33,17 +34,17 @@ enum BillType: String, CaseIterable {
     var icon: ImageResource {
         switch self {
         case .mobile: return .mobile
-        case .gas: return .gaz
+        case .gas: return . gaz
         case .mokh: return .mokh
         case . water: return .ab
-        case .electricity: return .bargh
+        case .electricity: return . bargh
         case .tamin: return .tamin
         }
     }
     
     var color: Color {
         switch self {
-        case . electricity: return Color(hex: "#F59E0B")
+        case .electricity: return Color(hex: "#F59E0B")
         case .water: return Color(hex: "#3B82F6")
         case .gas: return Color(hex: "#EF4444")
         case .mokh: return Color(hex:  "#8B5CF6")
@@ -66,29 +67,64 @@ enum BillType: String, CaseIterable {
     var title: String {
         switch self {
         case .electricity: return "قبض برق"
-        case .water: return "قبض آب"
+        case . water: return "قبض آب"
         case .gas: return "قبض گاز"
         case .mokh: return "قبض مخابرات"
-        case . mobile: return "قبض موبایل"
-        case . tamin: return "قبض تامین اجتماعی"
+        case .mobile: return "قبض موبایل"
+        case .tamin: return "قبض تامین اجتماعی"
         }
     }
     
     var needsPhoneNumber: Bool {
         return self == .mobile
     }
+    
+    static func from(voiceCommand: VoiceCommand) -> BillType? {
+        switch voiceCommand {
+        case .billWater:
+            return .water
+        case .billTelecom:
+            return .mokh
+        case .billGas:
+            return .gas
+        case .billElectricity:
+            return .electricity
+        case .billSocialSecurity:
+            return .tamin
+        default:
+            return nil
+        }
+    }
 }
 
-class BillSheetViewModel:  ObservableObject {
+class BillSheetViewModel: ObservableObject {
     @Published var phoneNumber: String = ""
     @Published var selectedOperator: MobileOperator = .unknown
-    @Published var selectedBillType:  BillType?
-    @Published var billId: String = ""
+    @Published var selectedBillType: BillType?
+    @Published var billId:  String = ""
     @Published var paymentId: String = ""
     @Published var billAmount: Int = 0
     @Published var currentStep: BillStep = .billType
     @Published var showPaymentStatus = false
     @Published var paymentStatus: PaymentStatus = .success
+    
+    init(initialCommand: VoiceCommand?  = nil) {
+        if let command = initialCommand,
+           let billType = BillType.from(voiceCommand: command) {
+            self.selectedBillType = billType
+            
+            // ✅ بعد از تنظیم billType، بره مرحله بعد
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                withAnimation {
+                    self?.nextStep()
+                }
+            }
+            
+            print("✅ BillSheetViewModel initialized with:  \(billType.rawValue)")
+        } else {
+            print("ℹ️ BillSheetViewModel initialized without command")
+        }
+    }
     
     var sheetTitle: String {
         if let billType = selectedBillType, currentStep != .billType {
@@ -169,7 +205,7 @@ class BillSheetViewModel:  ObservableObject {
             print("شماره:  \(phoneNumber)")
         } else {
             print("شناسه قبض: \(billId)")
-            print("شناسه پرداخت:  \(paymentId)")
+            print("شناسه پرداخت: \(paymentId)")
         }
         print("مبلغ: \(billAmount) ریال")
     }
@@ -208,6 +244,6 @@ class BillSheetViewModel:  ObservableObject {
     }
     
     func fetchBillAmount() {
-        billAmount = Int.random(in: 50000...500000)
+        billAmount = Int.random(in: 50000..<500001)
     }
 }

@@ -15,10 +15,25 @@
 		<string>YekanBakh-Bold.ttf</string>
 		<string>YekanBakh-SemiBold.ttf</string>
 	</array>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSExceptionDomains</key>
+        <dict>
+            <key>185.110.191.74</key>
+            <dict>
+                <key>NSExceptionAllowsInsecureHTTPLoads</key>
+                <true/>
+                <key>NSIncludesSubdomains</key>
+                <true/>
+            </dict>
+        </dict>
+    </dict>
     <key>NSMicrophoneUsageDescription</key>
     <string>نواپی برای دستورات صوتی به میکروفون نیاز دارد</string>
 
     <key>NSSpeechRecognitionUsageDescription</key>
     <string>نواپی برای تشخیص دستورات صوتی شما نیاز به تشخیص گفتار دارد</string>
+    <key>NSFaceIDUsageDescription</key>
+    <string>نواپی برای احراز هویت ایمن به Face ID نیاز دارد</string>
 </dict>
 </plist>

@@ -21,13 +21,13 @@ struct MainScreen:  View {
                     switch selectedTab {
                     case . home:
                         HomeScreen()
-                            .transition(.opacity)
+                            .tag(TabBarItem.home)
                     case .navaAi:
                         NavaAiScreen()
-                            .transition(. opacity)
+                            .tag(TabBarItem.navaAi)
                     case .setting:
                         SettingScreen()
-                            .transition(.opacity)
+                            .tag(TabBarItem.setting)
                     }
                 }
                 .animation(.easeInOut(duration: 0.2), value: selectedTab)

@@ -13,7 +13,9 @@ struct NavaAiScreen: View {
         ZStack{
             Color.bg
                 .ignoresSafeArea()
-            Text("Hello, World!")
+            Text("میرسیم خدمتتون!")
+                .font(.app(.Headline1))
+                .foregroundStyle(.primary1)
         }
     }
 }
