@@ -20,21 +20,21 @@ struct HomeScreen: View {
                 
                 VoiceButton(voiceManager: voiceManager)
                     .frame(height: 64)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, 16)
                 
                 //MARK: wallet Section
                 walletCardSection()
                     .padding(.bottom,16)
                 
                 featuresSection()
-                    .padding(.bottom,24)
+                    .padding(.bottom,16)
                 HStack{
                     Text("سرویس ها")
                         .font(.app(.Headline6))
                         .foregroundStyle(.primary1)
                     Spacer()
                 }
-                .padding(.bottom,24)
+                .padding(.bottom,16)
                 
                 servicesSection()
                 Spacer()
@@ -101,12 +101,11 @@ extension HomeScreen{
         
         LazyVGrid(
             columns: [
-                GridItem(.fixed(68), spacing: 24),
-                GridItem(.fixed(68), spacing: 24),
-                GridItem(.fixed(68), spacing: 24),
-                GridItem(.fixed(68), spacing: 24),
+                GridItem(.fixed(100), spacing: 24),
+                GridItem(.fixed(100), spacing: 24),
+                GridItem(.fixed(100), spacing: 24),
             ],
-            alignment: .leading,
+            alignment: .center,
             spacing: 24
         ) {
             FeatureCard(
@@ -123,7 +122,6 @@ extension HomeScreen{
                 icon: .card2,
                 title: "گردش حساب",
             )
-            Spacer()
         }
         .frame(maxWidth: .infinity)
     }
@@ -131,12 +129,10 @@ extension HomeScreen{
     func servicesSection() -> some View {
         LazyVGrid(
             columns: [
-                GridItem(.fixed(68), spacing: 24),
-                GridItem(.fixed(68), spacing: 24),
-                GridItem(.fixed(68), spacing: 24),
-                GridItem(.fixed(68), spacing: 24),
+                GridItem(.fixed(160), spacing: 24),
+                GridItem(.fixed(160), spacing: 24),
             ],
-            alignment: .leading,
+            alignment: .center,
             spacing: 24
         ) {
             FeatureCard(

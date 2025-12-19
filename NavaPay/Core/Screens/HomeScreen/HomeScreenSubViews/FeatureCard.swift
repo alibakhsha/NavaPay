@@ -37,7 +37,7 @@ struct FeatureCard: View {
                         .frame(width: 32, height: 32)
                         .foregroundStyle(iconColor)
                 }
-                .padding(.bottom, 4)
+                .padding(.bottom, 8)
             
             Text(title)
                 .font(.app(.Sub1))
