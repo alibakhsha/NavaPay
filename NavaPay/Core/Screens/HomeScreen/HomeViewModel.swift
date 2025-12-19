@@ -6,13 +6,48 @@
 //
 
 import SwiftUI
+import Combine
 
-struct HomeViewModel: View {
-    var body: some View {
-        Text(/*@START_MENU_TOKEN@*/"Hello, World!"/*@END_MENU_TOKEN@*/)
+class HomeViewModel: ObservableObject {
+    @Published var showChargeSheet = false
+    @Published var showInternetSheet = false
+    @Published var showBillSheet = false
+    @Published var showCardToCardSheet = false
+    @Published var showTrafficSheet = false
+    @Published var showCharitySheet = false
+    
+    // Actions
+    func openChargeSheet() {
+        showChargeSheet = true
     }
-}
-
-#Preview {
-    HomeViewModel()
+    
+    func openInternetSheet() {
+        showInternetSheet = true
+    }
+    
+    func openBillSheet() {
+        showBillSheet = true
+    }
+    
+    func openCardToCardSheet() {
+        showCardToCardSheet = true
+    }
+    
+    func openTrafficSheet() {
+        showTrafficSheet = true
+    }
+    
+    func openCharitySheet() {
+        showCharitySheet = true
+    }
+    
+    // Close all sheets
+    func closeAllSheets() {
+        showChargeSheet = false
+        showInternetSheet = false
+        showBillSheet = false
+        showCardToCardSheet = false
+        showTrafficSheet = false
+        showCharitySheet = false
+    }
 }

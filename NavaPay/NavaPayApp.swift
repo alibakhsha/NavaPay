@@ -9,9 +9,15 @@ import SwiftUI
 
 @main
 struct NavaPayApp: App {
+    
+    init() {
+        UIView.appearance().semanticContentAttribute = .forceRightToLeft
+    }
+    
     var body: some Scene {
         WindowGroup {
             SplashScreen()
+                .environment(\.layoutDirection, .rightToLeft)
         }
     }
 }

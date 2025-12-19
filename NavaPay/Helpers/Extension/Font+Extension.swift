@@ -10,12 +10,14 @@ import SwiftUI
 
 enum AppFont {
     case Title1
+    case Title2
     
     case Headline1
     case Headline2
     case Headline3
     case Headline4
     case Headline5
+    case Headline6
     
     case Sub1
     case Sub2
@@ -27,8 +29,10 @@ enum AppFont {
 extension Font {
     static func app(_ style: AppFont) -> Font {
         switch style {
-        case . Title1:
-            return . custom("YekanBakh-Bold", size: 32)
+        case .Title1:
+            return .custom("YekanBakh-Bold", size: 32)
+        case .Title2:
+            return .custom("YekanBakh-SemiBold", size: 32)
             
         case .Headline1:
             return .custom("YekanBakh-Bold", size:  24)
@@ -40,6 +44,8 @@ extension Font {
             return .custom("YekanBakh-SemiBold", size: 16)
         case .Headline5:
             return .custom("YekanBakh-SemiBold", size: 18)
+        case .Headline6:
+            return .custom("YekanBakh-Bold", size: 16)
             
         case .Sub1:
             return .custom("YekanBakh-Regular", size: 16)
